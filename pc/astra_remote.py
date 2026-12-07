@@ -50,6 +50,12 @@ def _selftest(report: str) -> int:
 
     check("backend", lambda: type(create_backend()).__name__)
     check("volume", lambda: create_backend().volume("get"))
+    if sys.platform == "win32":
+        def core_audio():
+            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume  # noqa: F401
+            import comtypes  # noqa: F401
+            return "pycaw import ok"
+        check("core-audio", core_audio)
     check("pystray", lambda: __import__("pystray").Icon.__module__)
     check("PIL", lambda: __import__("PIL").__version__)
 
