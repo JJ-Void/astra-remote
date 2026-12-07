@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Astra Remote</string>
+    <string name="sc_touchpad">Тачпад</string>
+    <string name="sc_media">Медиа</string>
+    <string name="sc_keyboard">Клавиатура</string>
+</resources>

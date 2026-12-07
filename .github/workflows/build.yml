@@ -1,0 +1,173 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assets:
+    name: Fonts & icons
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Material Symbols (ready-made icon set)
+        run: |
+          npm pack @material-symbols/svg-400 --silent
+          mkdir -p /tmp/symbols && tar xzf material-symbols-svg-400-*.tgz -C /tmp/symbols
+          ls /tmp/symbols/package | head
+
+      - name: Brand fonts (Unbounded, Onest — Google Fonts, OFL)
+        run: |
+          mkdir -p android/app/src/main/res/font pc/assets
+          curl -fsSL -o android/app/src/main/res/font/unbounded.ttf "https://github.com/google/fonts/raw/main/ofl/unbounded/Unbounded%5Bwght%5D.ttf"
+          curl -fsSL -o android/app/src/main/res/font/onest.ttf "https://github.com/google/fonts/raw/main/ofl/onest/Onest%5Bwght%5D.ttf"
+          cp android/app/src/main/res/font/*.ttf pc/assets/
+          file android/app/src/main/res/font/*.ttf
+
+      - name: Generate icons
+        run: |
+          pip install --quiet cairosvg pillow
+          python tools/gen_assets.py /tmp/symbols/package .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated
+          path: |
+            android/app/src/main/res/font
+            android/app/src/main/res/drawable
+            pc/assets
+
+  android:
+    name: Android APK
+    needs: assets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: generated
+          path: .
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::notice::ANDROID_KEYSTORE_B64 secret is not set — using the cached CI key (see README)"
+          fi
+
+      - name: Stable fallback signing key (cached between builds)
+        if: env.ANDROID_KEYSTORE_FILE == ''
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-signing-fallback-v1
+
+      - name: Build
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: gradle -p android :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Collect
+        run: cp android/app/build/outputs/apk/release/app-release.apk AstraRemote.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AstraRemote-android
+          path: AstraRemote.apk
+
+  windows:
+    name: Windows EXE
+    needs: assets
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: generated
+          path: .
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r pc/requirements.txt pyinstaller
+
+      - name: Protocol tests
+        run: python -m unittest discover -s pc/tests -v
+
+      - name: Build exe
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed
+          --name AstraRemote
+          --icon pc/assets/icon.ico
+          --add-data "pc/assets;assets"
+          --paths pc
+          --hidden-import pystray._win32
+          --collect-submodules pycaw
+          pc/astra_remote.py
+
+      - name: Self-test of the built exe
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\AstraRemote.exe -ArgumentList "--selftest","selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
+
+      - name: Smoke test (discovery over UDP)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\AstraRemote.exe -ArgumentList "--headless" -PassThru
+          Start-Sleep -Seconds 4
+          python -c "import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.settimeout(5);s.sendto(b'ASTRA?',('127.0.0.1',39501));r=s.recvfrom(256)[0].decode();print(r);assert r.startswith('ASTRA!|')"
+          Stop-Process -Id $p.Id -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AstraRemote-windows
+          path: dist/AstraRemote.exe
+
+  release:
+    name: Release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release create "v1.0.${{ github.run_number }}" out/AstraRemote.apk out/AstraRemote.exe \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
+            --title "Astra Remote 1.0.${{ github.run_number }}" \
+            --notes "**Телефон:** установите AstraRemote.apk. **ПК:** запустите AstraRemote.exe (Windows 10/11) и разрешите доступ к сети при первом запуске. Сборка ${GITHUB_SHA::7}."

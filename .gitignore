@@ -1,0 +1,20 @@
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+# Generated in CI (tools/gen_assets.py + fonts download)
+android/app/src/main/res/font/
+android/app/src/main/res/drawable/
+pc/assets/
+# Python
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+# Secrets
+*.jks
+*.keystore

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="touchpad"
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_touchpad"
+        android:shortcutShortLabel="@string/sc_touchpad">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="ru.astra.remote"
+            android:targetClass="ru.astra.remote.MainActivity">
+            <extra android:name="tab" android:value="touchpad" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="media"
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_media"
+        android:shortcutShortLabel="@string/sc_media">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="ru.astra.remote"
+            android:targetClass="ru.astra.remote.MainActivity">
+            <extra android:name="tab" android:value="media" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="keyboard"
+        android:enabled="true"
+        android:icon="@drawable/ic_sc_keyboard"
+        android:shortcutShortLabel="@string/sc_keyboard">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="ru.astra.remote"
+            android:targetClass="ru.astra.remote.MainActivity">
+            <extra android:name="tab" android:value="keyboard" />
+        </intent>
+    </shortcut>
+</shortcuts>
