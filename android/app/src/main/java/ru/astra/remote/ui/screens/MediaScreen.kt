@@ -39,7 +39,6 @@ import ru.astra.remote.ui.components.BrandCard
 import ru.astra.remote.ui.components.BrandSlider
 import ru.astra.remote.ui.components.Label
 import ru.astra.remote.ui.components.PadKey
-import ru.astra.remote.ui.components.SectionTitle
 import ru.astra.remote.ui.theme.Brand
 
 @Composable
@@ -110,8 +109,8 @@ fun MediaScreen(vm: AppViewModel) {
             )
         }
 
-        Spacer(Modifier.height(24.dp))
-        SectionTitle("Воспроизведение")
+        Spacer(Modifier.height(18.dp))
+        Label("Воспроизведение", modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
         BrandCard(radius = 28.dp) {
             Row(
                 Modifier.fillMaxWidth(),

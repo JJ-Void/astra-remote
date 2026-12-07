@@ -107,7 +107,10 @@ def main() -> int:
     server.start()
 
     first_run = cfg.first_run
-    if first_run and autostart.supported():
+    installed = getattr(sys, "frozen", False) and os.path.exists(
+        os.path.join(os.path.dirname(sys.executable), "unins000.exe"))
+    if first_run and autostart.supported() and not installed:
+        # Portable run: enable autostart by default. Installed copy: the installer's checkbox decides.
         autostart.set_enabled(True)
     elif autostart.is_enabled():
         autostart.set_enabled(True)  # refresh path if the exe was moved

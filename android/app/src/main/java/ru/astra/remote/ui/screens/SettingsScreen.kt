@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
@@ -97,7 +98,10 @@ fun SettingsScreen(vm: AppViewModel) {
             onClick = { p.resetTuning(); vm.haptics.click() })
         if (vm.current != null) {
             Spacer(Modifier.height(10.dp))
-            PadKey(Modifier.fillMaxWidth(), icon = Icons.Rounded.LinkOff, label = "Забыть ${vm.current?.name}", height = 52.dp,
+            PadKey(Modifier.fillMaxWidth(), icon = Icons.Rounded.LinkOff, label = "Отключиться от ${vm.current?.name}", height = 52.dp,
+                onClick = { vm.disconnect(); vm.showSettings = false; vm.haptics.click() })
+            Spacer(Modifier.height(10.dp))
+            PadKey(Modifier.fillMaxWidth(), icon = Icons.Rounded.DeleteOutline, label = "Забыть этот ПК", height = 52.dp,
                 onClick = { vm.forgetCurrent() })
         }
 

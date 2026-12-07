@@ -121,36 +121,68 @@ jobs:
       - name: Protocol tests
         run: python -m unittest discover -s pc/tests -v
 
-      - name: Build exe
-        run: >
-          pyinstaller --noconfirm --clean --onefile --windowed
-          --name AstraRemote
-          --icon pc/assets/icon.ico
-          --add-data "pc/assets;assets"
-          --paths pc
-          --hidden-import pystray._win32
-          --collect-submodules pycaw
-          pc/astra_remote.py
+      - name: PyInstaller with a bootloader compiled from source
+        # The stock prebuilt bootloader is shared with lots of malware and is a classic AV false-positive trigger.
+        run: |
+          git clone --depth 1 --branch v6.11.1 https://github.com/pyinstaller/pyinstaller.git "$env:RUNNER_TEMP\pyi"
+          Push-Location "$env:RUNNER_TEMP\pyi\bootloader"
+          python ./waf all --target-arch=64bit
+          Pop-Location
+          pip install "$env:RUNNER_TEMP\pyi"
 
-      - name: Self-test of the built exe
+      - name: Build app (one-folder, no self-extraction)
+        run: |
+          python tools/make_version.py "1.0.${{ github.run_number }}" version_info.txt
+          pyinstaller --noconfirm --clean --onedir --windowed --noupx `
+            --name AstraRemote `
+            --icon pc/assets/icon.ico `
+            --version-file version_info.txt `
+            --add-data "pc/assets;assets" `
+            --paths pc `
+            --hidden-import pystray._win32 `
+            --collect-submodules pycaw `
+            pc/astra_remote.py
+
+      - name: Self-test of the built app
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath dist\AstraRemote.exe -ArgumentList "--selftest","selftest.txt" -Wait -PassThru
+          $p = Start-Process -FilePath dist\AstraRemote\AstraRemote.exe -ArgumentList "--selftest","selftest.txt" -Wait -PassThru
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
 
       - name: Smoke test (discovery over UDP)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath dist\AstraRemote.exe -ArgumentList "--headless" -PassThru
+          $p = Start-Process -FilePath dist\AstraRemote\AstraRemote.exe -ArgumentList "--headless" -PassThru
           Start-Sleep -Seconds 4
           python -c "import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.settimeout(5);s.sendto(b'ASTRA?',('127.0.0.1',39501));r=s.recvfrom(256)[0].decode();print(r);assert r.startswith('ASTRA!|')"
           Stop-Process -Id $p.Id -Force
 
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; }
+          & $iscc "/DAppVersion=1.0.${{ github.run_number }}" installer\AstraRemote.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Get-Item dist\AstraRemote-Setup.exe | Format-List Name, Length
+
+      - name: Installer test (silent install → run → uninstall)
+        shell: pwsh
+        run: |
+          Start-Process dist\AstraRemote-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/TASKS=" -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Astra Remote\AstraRemote.exe"
+          if (-not (Test-Path $exe)) { throw "not installed" }
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest","$env:RUNNER_TEMP\inst.txt" -Wait -PassThru
+          Get-Content "$env:RUNNER_TEMP\inst.txt"
+          if ($p.ExitCode -ne 0) { throw "installed self-test failed" }
+          Start-Process "$env:LOCALAPPDATA\Programs\Astra Remote\unins000.exe" -ArgumentList "/VERYSILENT" -Wait
+          Write-Host "install/uninstall OK"
+
       - uses: actions/upload-artifact@v4
         with:
           name: AstraRemote-windows
-          path: dist/AstraRemote.exe
+          path: dist/AstraRemote-Setup.exe
 
   release:
     name: Release
@@ -167,7 +199,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la out
-          gh release create "v1.0.${{ github.run_number }}" out/AstraRemote.apk out/AstraRemote.exe \
+          gh release create "v1.0.${{ github.run_number }}" out/AstraRemote.apk out/AstraRemote-Setup.exe \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
             --title "Astra Remote 1.0.${{ github.run_number }}" \
-            --notes "**Телефон:** установите AstraRemote.apk. **ПК:** запустите AstraRemote.exe (Windows 10/11) и разрешите доступ к сети при первом запуске. Сборка ${GITHUB_SHA::7}."
+            --notes "**Телефон:** установите AstraRemote.apk. **ПК:** установите AstraRemote-Setup.exe (Windows 10/11, права администратора не нужны) и разрешите доступ к сети при первом запуске. Сборка ${GITHUB_SHA::7}."

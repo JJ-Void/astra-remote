@@ -2,14 +2,8 @@ package ru.astra.remote.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-
-enum class ScrollMode(val key: String) { Vertical("v"), Horizontal("h"), Free("free");
-    companion object { fun of(k: String?) = entries.firstOrNull { it.key == k } ?: Free }
-}
 
 data class SavedPc(val host: String, val port: Int, val name: String)
 
@@ -41,7 +35,6 @@ class Prefs(context: Context) {
     private val _volumeKeys = BoolPref("vol_keys", true)
     private val _autoConnect = BoolPref("auto_connect", true)
     private val _airHold = BoolPref("air_hold", false)
-    private var _scrollMode by mutableStateOf(ScrollMode.of(sp.getString("scroll_mode", null)))
 
     var sensitivity: Float get() = _sensitivity.value; set(v) { _sensitivity.value = v }
     var acceleration: Float get() = _acceleration.value; set(v) { _acceleration.value = v }
@@ -53,9 +46,6 @@ class Prefs(context: Context) {
     var volumeKeys: Boolean get() = _volumeKeys.value; set(v) { _volumeKeys.value = v }
     var autoConnect: Boolean get() = _autoConnect.value; set(v) { _autoConnect.value = v }
     var airHoldToMove: Boolean get() = _airHold.value; set(v) { _airHold.value = v }
-    var scrollMode: ScrollMode
-        get() = _scrollMode
-        set(v) { _scrollMode = v; sp.edit().putString("scroll_mode", v.key).apply() }
 
     // ---------------------------------------------------------------- PCs
     var lastPc: SavedPc?

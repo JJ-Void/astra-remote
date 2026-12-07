@@ -10,6 +10,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -27,18 +28,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mouse
-import androidx.compose.material.icons.rounded.OpenWith
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded._3dRotation
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -54,9 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ru.astra.remote.AppViewModel
-import ru.astra.remote.data.ScrollMode
 import ru.astra.remote.ui.components.PadKey
-import ru.astra.remote.ui.components.Segmented
 import ru.astra.remote.ui.theme.Brand
 import kotlin.math.abs
 import kotlin.math.max
@@ -79,18 +73,15 @@ private class PadEngine(val vm: AppViewModel, val density: Float) {
         vm.client.move(dx * gain, dy * gain)
     }
 
-    /** [deltaPx] — finger movement; converts to wheel units according to the scroll mode. */
-    fun scroll(deltaPx: Offset, mode: ScrollMode = vm.prefs.scrollMode) {
+    /** Two-finger movement → wheel units (both axes, like a laptop touchpad). */
+    fun scroll(deltaPx: Offset) {
         val p = vm.prefs
         val k = 4.2f * p.scrollSpeed / density
         val sign = if (p.naturalScroll) 1f else -1f
         var v = deltaPx.y * k * sign
         var h = -deltaPx.x * k * sign
-        when (mode) {
-            ScrollMode.Vertical -> h = 0f
-            ScrollMode.Horizontal -> v = 0f
-            ScrollMode.Free -> {}
-        }
+        // Soft axis lock: a mostly-vertical swipe doesn't drift sideways and vice versa.
+        if (abs(v) > abs(h) * 2f) h = 0f else if (abs(h) > abs(v) * 2f) v = 0f
         if (v == 0f && h == 0f) return
         vm.client.scroll(v, h)
         scrollTickAcc += abs(v) + abs(h)
@@ -113,77 +104,41 @@ fun TouchpadScreen(vm: AppViewModel) {
     AirMouse(enabled = air, vm = vm, gate = { !prefs.airHoldToMove || fingerDown })
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Segmented(
-                options = listOf(ScrollMode.Vertical, ScrollMode.Horizontal, ScrollMode.Free),
-                selected = prefs.scrollMode,
-                onSelect = { prefs.scrollMode = it; vm.haptics.tick() },
-                modifier = Modifier.weight(1f),
-            ) { mode, sel ->
-                val icon = when (mode) {
-                    ScrollMode.Vertical -> Icons.Rounded.SwapVert
-                    ScrollMode.Horizontal -> Icons.Rounded.SwapHoriz
-                    ScrollMode.Free -> Icons.Rounded.OpenWith
-                }
-                Icon(icon, contentDescription = null, tint = if (sel) Brand.Graphite else Brand.Grey, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(8.dp))
-            PadKey(
-                icon = Icons.Rounded._3dRotation, label = "Аэро", active = air, height = 48.dp, radius = 16.dp,
-                modifier = Modifier.width(104.dp),
-                onClick = { air = !air; vm.haptics.click() },
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-
         val surface by animateColorAsState(if (dragging) Brand.Surface else Brand.Dark, label = "pad")
-        Row(Modifier.weight(1f).fillMaxWidth()) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(surface)
+                .border(1.dp, if (air) Brand.Accent.copy(alpha = 0.6f) else Brand.Line.copy(alpha = 0.6f), RoundedCornerShape(28.dp)),
+        ) {
+            // Gesture surface (the whole pad)
             Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(surface)
-                    .border(1.dp, if (air) Brand.Accent.copy(alpha = 0.5f) else Brand.Line.copy(alpha = 0.6f), RoundedCornerShape(28.dp))
-                    .touchpadGestures(
-                        engine = engine, vm = vm,
-                        onFinger = { fingerDown = it },
-                        onDrag = { dragging = it },
-                    ),
+                Modifier.fillMaxSize().touchpadGestures(
+                    engine = engine, vm = vm,
+                    onFinger = { fingerDown = it },
+                    onDrag = { dragging = it },
+                ),
             ) {
                 DotGrid()
-                Column(
-                    Modifier.align(Alignment.Center).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        if (air) Icons.Rounded._3dRotation else Icons.Rounded.TouchApp, null,
-                        tint = Brand.Line, modifier = Modifier.size(40.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        if (air) "Наклоняйте телефон — курсор следует.\nТап — клик" +
-                            (if (prefs.airHoldToMove) " · держите палец, чтобы двигать" else "")
-                        else "Тап — клик · два пальца — скролл и правый клик\nУдерживайте палец, чтобы перетаскивать",
-                        color = Brand.GreyDim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
-                    )
-                }
-                if (dragging) {
-                    Text(
-                        "Перетаскивание", style = MaterialTheme.typography.labelMedium, color = Brand.Graphite,
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
-                            .clip(RoundedCornerShape(10.dp)).background(Brand.Accent).padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
+                Text(
+                    when {
+                        dragging -> "Перетаскивание — отпустите палец, чтобы бросить"
+                        air -> if (prefs.airHoldToMove) "Держите палец на панели и ведите телефоном" else "Ведите телефоном — курсор следует · тап = клик"
+                        else -> "Тап — клик · два пальца — прокрутка\nДва пальца тапом — правый клик · удержание — перетащить"
+                    },
+                    color = if (dragging) Brand.AccentLight else Brand.GreyDim,
+                    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 18.dp),
+                )
             }
-            if (prefs.scrollMode == ScrollMode.Vertical) {
-                Spacer(Modifier.width(10.dp))
-                ScrollStrip(vertical = true, engine = engine, modifier = Modifier.width(52.dp).fillMaxHeight())
-            }
-        }
-        if (prefs.scrollMode == ScrollMode.Horizontal) {
-            Spacer(Modifier.height(10.dp))
-            ScrollStrip(vertical = false, engine = engine, modifier = Modifier.fillMaxWidth().height(52.dp))
+            // Air-mouse toggle lives in the pad corner: it changes how the pad works.
+            AirChip(
+                active = air,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                onClick = { air = !air; vm.haptics.click() },
+            )
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -195,6 +150,24 @@ fun TouchpadScreen(vm: AppViewModel) {
                 onPress = { vm.client.down('r'); vm.haptics.click() }, onRelease = { vm.client.up('r') })
         }
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun AirChip(active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (active) Brand.Accent else Brand.Surface, label = "air")
+    Row(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded._3dRotation, null, tint = if (active) Brand.Graphite else Brand.Grey, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(if (active) "Аэромышь вкл" else "Аэромышь", style = MaterialTheme.typography.labelMedium,
+            color = if (active) Brand.Graphite else Brand.Grey)
     }
 }
 
@@ -211,46 +184,6 @@ private fun DotGrid() {
                 x += step
             }
             y += step
-        }
-    }
-}
-
-@Composable
-private fun ScrollStrip(vertical: Boolean, engine: PadEngine, modifier: Modifier) {
-    var active by remember { mutableStateOf(false) }
-    var offset by remember { mutableFloatStateOf(0f) }
-    val bg by animateColorAsState(if (active) Brand.Surface else Brand.Dark, label = "strip")
-    Box(
-        modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(bg)
-            .pointerInput(vertical) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    active = true
-                    while (true) {
-                        val ev = awaitPointerEvent()
-                        val c = ev.changes.firstOrNull() ?: break
-                        if (!c.pressed) break
-                        val d = c.position - c.previousPosition
-                        engine.scroll(d, if (vertical) ScrollMode.Vertical else ScrollMode.Horizontal)
-                        offset += if (vertical) d.y else d.x
-                        c.consume()
-                    }
-                    active = false
-                }
-            },
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val step = 14.dp.toPx()
-            val len = if (vertical) size.height else size.width
-            val shift = ((offset % step) + step) % step
-            var p = shift
-            while (p < len) {
-                if (vertical) drawLine(Brand.Line, Offset(size.width * 0.3f, p), Offset(size.width * 0.7f, p), 1.5.dp.toPx())
-                else drawLine(Brand.Line, Offset(p, size.height * 0.3f), Offset(p, size.height * 0.7f), 1.5.dp.toPx())
-                p += step
-            }
         }
     }
 }

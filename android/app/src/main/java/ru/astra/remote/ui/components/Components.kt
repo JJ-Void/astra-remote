@@ -95,6 +95,7 @@ fun PadKey(
     active: Boolean = false,
     height: Dp = 56.dp,
     radius: Dp = 18.dp,
+    color: Color = Brand.Dark,
     onPress: (() -> Unit)? = null,
     onRelease: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
@@ -108,7 +109,7 @@ fun PadKey(
         when {
             accent || active -> if (pressed) Brand.AccentLight else Brand.Accent
             pressed -> Brand.Line
-            else -> Brand.Dark
+            else -> color
         }, label = "bg",
     )
     val fg = if (accent || active) Brand.Graphite else Brand.Bone
@@ -143,16 +144,17 @@ fun PadKey(
     }
 }
 
-/** Square tile with icon on top and caption below (system actions). */
+/** Compact action row-tile: icon chip + caption side by side. */
 @Composable
 fun ActionTile(icon: ImageVector, label: String, modifier: Modifier = Modifier, danger: Boolean = false, onClick: () -> Unit) {
     var pressed by remember { mutableStateOf(false) }
     val clickState by rememberUpdatedState(onClick)
-    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, spring(dampingRatio = 0.55f, stiffness = 900f), label = "s")
-    Column(
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(dampingRatio = 0.55f, stiffness = 900f), label = "s")
+    Row(
         modifier
+            .height(64.dp)
             .scale(scale)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(if (pressed) Brand.Surface else Brand.Dark)
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -163,16 +165,17 @@ fun ActionTile(icon: ImageVector, label: String, modifier: Modifier = Modifier, 
                     if (up != null) clickState()
                 }
             }
-            .padding(16.dp),
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
                 .background(if (danger) Brand.Red.copy(alpha = 0.16f) else Brand.AccentDeep.copy(alpha = 0.55f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = if (danger) Brand.Red else Brand.AccentLight, modifier = Modifier.size(22.dp))
+            Icon(icon, null, tint = if (danger) Brand.Red else Brand.AccentLight, modifier = Modifier.size(20.dp))
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, color = Brand.Bone, maxLines = 2)
     }
 }

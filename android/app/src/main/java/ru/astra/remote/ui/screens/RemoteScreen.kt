@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
@@ -78,7 +77,6 @@ fun RemoteScreen(vm: AppViewModel) {
                 Text(vm.current?.name ?: "", style = MaterialTheme.typography.titleLarge, color = Brand.Bone, maxLines = 1)
             }
             IconButton(onClick = { vm.showSettings = true }) { Icon(Icons.Rounded.Settings, "Настройки", tint = Brand.Grey) }
-            IconButton(onClick = { vm.disconnect(); vm.haptics.click() }) { Icon(Icons.Rounded.LinkOff, "Отключиться", tint = Brand.Grey) }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -100,7 +98,7 @@ fun RemoteScreen(vm: AppViewModel) {
 private fun BottomBar(vm: AppViewModel) {
     val items = listOf(
         Triple(Tab.Touchpad, Icons.Rounded.TouchApp, "Тачпад"),
-        Triple(Tab.Keyboard, Icons.Rounded.Keyboard, "Ввод"),
+        Triple(Tab.Keyboard, Icons.Rounded.Keyboard, "Клавиатура"),
         Triple(Tab.Media, Icons.Rounded.MusicNote, "Медиа"),
         Triple(Tab.System, Icons.Rounded.PowerSettingsNew, "Система"),
     )
