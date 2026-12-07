@@ -30,7 +30,7 @@ import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.ThreeDRotation
+import androidx.compose.material.icons.rounded._3dRotation
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -129,7 +129,7 @@ fun TouchpadScreen(vm: AppViewModel) {
             }
             Spacer(Modifier.width(8.dp))
             PadKey(
-                icon = Icons.Rounded.ThreeDRotation, label = "Аэро", active = air, height = 48.dp, radius = 16.dp,
+                icon = Icons.Rounded._3dRotation, label = "Аэро", active = air, height = 48.dp, radius = 16.dp,
                 modifier = Modifier.width(104.dp),
                 onClick = { air = !air; vm.haptics.click() },
             )
@@ -157,7 +157,7 @@ fun TouchpadScreen(vm: AppViewModel) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(
-                        if (air) Icons.Rounded.ThreeDRotation else Icons.Rounded.TouchApp, null,
+                        if (air) Icons.Rounded._3dRotation else Icons.Rounded.TouchApp, null,
                         tint = Brand.Line, modifier = Modifier.size(40.dp),
                     )
                     Spacer(Modifier.height(12.dp))
