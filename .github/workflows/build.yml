@@ -67,27 +67,36 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Fallback signing key (cached; used only when the secret is not set)
+        uses: actions/cache@v4
+        with:
+          path: ~/astra-signing
+          key: astra-signing-key-v2
+
       - name: Signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "Signing with the repository secret key"
           else
-            echo "::notice::ANDROID_KEYSTORE_B64 secret is not set — using the cached CI key (see README)"
+            mkdir -p ~/astra-signing
+            if [ ! -f ~/astra-signing/ci.jks ]; then
+              keytool -genkeypair -keystore ~/astra-signing/ci.jks -storetype PKCS12 -alias astra \
+                -keyalg RSA -keysize 2048 -validity 10000 -storepass astra-ci -keypass astra-ci \
+                -dname "CN=Astra Remote CI"
+              echo "::warning::Generated a new fallback signing key — set ANDROID_KEYSTORE_B64 for a permanent one"
+            fi
+            echo "ANDROID_KEYSTORE_FILE=$HOME/astra-signing/ci.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=astra-ci" >> "$GITHUB_ENV"
+            keytool -list -keystore ~/astra-signing/ci.jks -storepass astra-ci | grep -i fingerprint || true
           fi
 
-      - name: Stable fallback signing key (cached between builds)
-        if: env.ANDROID_KEYSTORE_FILE == ''
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: android-signing-fallback-v1
-
       - name: Build
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: gradle -p android :app:assembleRelease --no-daemon --stacktrace
 
       - name: Collect
