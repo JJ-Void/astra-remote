@@ -24,6 +24,8 @@ class NullBackend:
             self.calls.append((name, *args))
             if name == "volume":
                 return 50, False
+            if name == "cursor_pos":
+                return (100, 200)
         return record
 
 
@@ -78,6 +80,18 @@ class GenericBackend:
 
     def click(self, btn):
         self.mouse.click(self._buttons[btn])
+
+    def cursor_pos(self):
+        return self.mouse.position
+
+    def set_cursor(self, pos):
+        self.mouse.position = (int(pos[0]), int(pos[1]))
+
+    def key(self, name, down):
+        k = self._keys.get(name) or (name if len(name) == 1 else None)
+        if k is None:
+            raise KeyError(name)
+        (self.kb.press if down else self.kb.release)(k)
 
     def combo(self, keys):
         resolved = []

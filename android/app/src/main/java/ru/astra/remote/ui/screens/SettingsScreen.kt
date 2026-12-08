@@ -76,6 +76,13 @@ fun SettingsScreen(vm: AppViewModel) {
         }
 
         Spacer(Modifier.height(20.dp))
+        SectionTitle("3D-навигация")
+        BrandCard {
+            SettingSlider("Скорость вращения", p.orbitSensitivity, 0.3f..3f, x(p.orbitSensitivity)) { p.orbitSensitivity = it }
+            SettingSwitch("Инвертировать масштаб", "Если щипок приближает не в ту сторону", p.invertZoom) { p.invertZoom = it }
+        }
+
+        Spacer(Modifier.height(20.dp))
         SectionTitle("Отклик и экран")
         BrandCard {
             SettingSwitch("Виброотклик", "Клики, щелчки прокрутки, перетаскивание", p.haptics) {

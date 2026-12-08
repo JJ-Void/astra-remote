@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
             "touchpad" -> vm.tab = Tab.Touchpad
             "media" -> vm.tab = Tab.Media
             "keyboard" -> vm.tab = Tab.Keyboard
+            "3d" -> vm.tab = Tab.Nav3D
             "system" -> vm.tab = Tab.System
         }
     }

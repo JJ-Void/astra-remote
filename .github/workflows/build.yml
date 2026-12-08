@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
   pull_request:
   workflow_dispatch:
 
@@ -186,7 +186,7 @@ jobs:
 
   release:
     name: Release
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feature/'))
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
@@ -197,9 +197,17 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
         run: |
           ls -la out
-          gh release create "v1.0.${{ github.run_number }}" out/AstraRemote.apk out/AstraRemote-Setup.exe \
-            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
-            --title "Astra Remote 1.0.${{ github.run_number }}" \
-            --notes "**Телефон:** установите AstraRemote.apk. **ПК:** установите AstraRemote-Setup.exe (Windows 10/11, права администратора не нужны) и разрешите доступ к сети при первом запуске. Сборка ${GITHUB_SHA::7}."
+          NOTES="**Телефон:** установите AstraRemote.apk. **ПК:** установите AstraRemote-Setup.exe (Windows 10/11, права администратора не нужны) и разрешите доступ к сети при первом запуске. Сборка ${GITHUB_SHA::7}."
+          if [ "$BRANCH" = "main" ]; then
+            gh release create "v1.0.${{ github.run_number }}" out/AstraRemote.apk out/AstraRemote-Setup.exe \
+              --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
+              --title "Astra Remote 1.0.${{ github.run_number }}" --notes "$NOTES"
+          else
+            NAME="${BRANCH#feature/}"
+            gh release create "v1.0.${{ github.run_number }}-${NAME}" out/AstraRemote.apk out/AstraRemote-Setup.exe \
+              --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --latest=false \
+              --title "Тест: ${NAME} (1.0.${{ github.run_number }})" --notes "Тестовая сборка ветки \`$BRANCH\`. $NOTES"
+          fi

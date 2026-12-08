@@ -20,7 +20,7 @@ import ru.astra.remote.net.FoundPc
 import ru.astra.remote.net.RemoteClient
 import ru.astra.remote.ui.Haptics
 
-enum class Tab { Touchpad, Keyboard, Media, System }
+enum class Tab { Touchpad, Nav3D, Keyboard, Media, System }
 
 data class PinRequest(val pc: SavedPc, val error: String? = null)
 

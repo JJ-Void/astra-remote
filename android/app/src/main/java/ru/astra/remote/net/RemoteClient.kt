@@ -54,7 +54,7 @@ class RemoteClient(private val scope: CoroutineScope) {
     private val acks = ConcurrentHashMap<Int, CompletableDeferred<Unit>>()
     @Volatile private var handshake: CompletableDeferred<String>? = null
     private var fast = Channel<String>(256, BufferOverflow.DROP_OLDEST)
-    private var reliable = Channel<String>(128, BufferOverflow.DROP_OLDEST)
+    private var reliable = Channel<Pair<String, (() -> Unit)?>>(128, BufferOverflow.DROP_OLDEST)
     private val jobs = mutableListOf<Job>()
     @Volatile private var lastPong = 0L
 
@@ -141,11 +141,15 @@ class RemoteClient(private val scope: CoroutineScope) {
         fast.trySend("$token 0 $cmd")
     }
 
-    /** Ordered, acknowledged delivery (clicks, keys, text, volume...). */
-    fun send(cmd: String) {
+    /** Ordered, acknowledged delivery (clicks, keys, text, volume...). [onAck] runs on an IO thread. */
+    fun send(cmd: String, onAck: (() -> Unit)? = null) {
         if (token.isEmpty()) return
-        reliable.trySend(cmd)
+        reliable.trySend(cmd to onAck)
     }
+
+    /** Hold a modifier+button drag on the PC (3D orbit / pan). Moves sent after [onReady] are part of it. */
+    fun chordBegin(wire: String, onReady: () -> Unit) = send("g b $wire", onReady)
+    fun chordEnd() = send("g e")
 
     fun move(dx: Float, dy: Float) = sendFast("m ${fmt(dx)} ${fmt(dy)}")
     fun scroll(v: Float, h: Float) = sendFast("s ${fmt(v)} ${fmt(h)}")
@@ -172,7 +176,7 @@ class RemoteClient(private val scope: CoroutineScope) {
     }
 
     private suspend fun reliableLoop(sock: DatagramSocket) {
-        for (cmd in reliable) {
+        for ((cmd, onAck) in reliable) {
             val n = seq.getAndIncrement()
             val ack = CompletableDeferred<Unit>()
             acks[n] = ack
@@ -182,6 +186,7 @@ class RemoteClient(private val scope: CoroutineScope) {
                 if (withTimeoutOrNull(90L + attempt * 60L) { ack.await() } != null) break
             }
             acks.remove(n)
+            onAck?.let { runCatching(it) }
         }
     }
 

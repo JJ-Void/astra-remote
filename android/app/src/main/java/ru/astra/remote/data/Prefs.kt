@@ -35,6 +35,9 @@ class Prefs(context: Context) {
     private val _volumeKeys = BoolPref("vol_keys", true)
     private val _autoConnect = BoolPref("auto_connect", true)
     private val _airHold = BoolPref("air_hold", false)
+    private val _orbitSens = FloatPref("orbit_sens", 1.0f)
+    private val _invertZoom = BoolPref("invert_zoom", false)
+    private val _navProfile = mutableStateOf(sp.getString("nav_profile", "archicad") ?: "archicad")
 
     var sensitivity: Float get() = _sensitivity.value; set(v) { _sensitivity.value = v }
     var acceleration: Float get() = _acceleration.value; set(v) { _acceleration.value = v }
@@ -46,6 +49,11 @@ class Prefs(context: Context) {
     var volumeKeys: Boolean get() = _volumeKeys.value; set(v) { _volumeKeys.value = v }
     var autoConnect: Boolean get() = _autoConnect.value; set(v) { _autoConnect.value = v }
     var airHoldToMove: Boolean get() = _airHold.value; set(v) { _airHold.value = v }
+    var orbitSensitivity: Float get() = _orbitSens.value; set(v) { _orbitSens.value = v }
+    var invertZoom: Boolean get() = _invertZoom.value; set(v) { _invertZoom.value = v }
+    var navProfileId: String
+        get() = _navProfile.value
+        set(v) { _navProfile.value = v; sp.edit().putString("nav_profile", v).apply() }
 
     // ---------------------------------------------------------------- PCs
     var lastPc: SavedPc?
@@ -66,6 +74,6 @@ class Prefs(context: Context) {
     }
 
     fun resetTuning() {
-        sensitivity = 1.0f; acceleration = 0.6f; scrollSpeed = 1.0f; airSensitivity = 1.0f
+        sensitivity = 1.0f; acceleration = 0.6f; scrollSpeed = 1.0f; airSensitivity = 1.0f; orbitSensitivity = 1.0f
     }
 }

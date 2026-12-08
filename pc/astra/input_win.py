@@ -149,7 +149,22 @@ class WindowsBackend:
         d, u = _BTN[btn]
         _send(_mouse(d), _mouse(u))
 
+    def cursor_pos(self):
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        return pt.x, pt.y
+
+    def set_cursor(self, pos) -> None:
+        user32.SetCursorPos(int(pos[0]), int(pos[1]))
+
     # keyboard ---------------------------------------------------------------
+    def key(self, name: str, down: bool) -> None:
+        name = ALIASES.get(name, name)
+        vk = VK.get(name)
+        if vk is None:
+            raise KeyError(name)
+        _send(_key(vk, not down))
+
     def combo(self, keys: list[str]) -> None:
         vks = []
         for k in keys:

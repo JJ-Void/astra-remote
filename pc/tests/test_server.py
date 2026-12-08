@@ -83,6 +83,29 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(sum(m[2] for m in moves), -1)
         self.assertEqual(self.srv.connected_devices(), ["Pixel"])
 
+    def test_3d_chord(self):
+        tok = self.pair()
+        self.assertEqual(self.ask(f"{tok} 1 g b shift m"), "ack 1")
+        self.c.sendto(f"{tok} 0 m 5 0".encode(), ("127.0.0.1", self.port))
+        self.assertEqual(self.ask(f"{tok} 2 g e"), "ack 2")
+        time.sleep(0.05)
+        calls = [c for c in self.backend.calls if c[0] in ("cursor_pos", "key", "button", "move", "set_cursor")]
+        self.assertEqual(calls, [
+            ("cursor_pos",), ("key", "shift", True), ("button", "m", True),
+            ("move", 5, 0),
+            ("button", "m", False), ("key", "shift", False), ("set_cursor", (100, 200)),
+        ])
+
+    def test_chord_watchdog_releases(self):
+        import astra.server as srv
+        srv.CHORD_TIMEOUT = 0.3
+        tok = self.pair()
+        self.assertEqual(self.ask(f"{tok} 1 g b - m"), "ack 1")
+        time.sleep(1.2)  # phone went silent
+        self.assertIn(("button", "m", False), self.backend.calls)
+        self.assertIsNone(self.srv._chord)
+        srv.CHORD_TIMEOUT = 2.5
+
     def test_unauthorized_command(self):
         self.assertEqual(self.ask("deadbeef 1 c l"), "ERR|auth")
         self.assertEqual(self.backend.calls, [])

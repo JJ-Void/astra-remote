@@ -24,6 +24,10 @@ Wire format (UTF-8 text, one command per datagram):
       v up|down|mute|get|set N   -> "vol <0..100|-1> <0|1>"
       media play|next|prev|stop
       p lock|sleep|shutdown|restart|cancel
+      g b <mods|-> <l|r|m>   begin a held drag chord (e.g. "g b shift m" = Shift+middle drag,
+                             used for 3D orbit/pan); cursor position is remembered
+      g e              end the chord: release button + modifiers, put the cursor back
+                       (auto-released if the phone goes silent for CHORD_TIMEOUT s)
       ping <x>         -> "pong <x>"
       bye
 """
@@ -39,6 +43,7 @@ from .config import VERSION, Config
 
 CONTROL_PORT = 39500
 DISCOVERY_PORT = 39501
+CHORD_TIMEOUT = 2.5
 
 log = logging.getLogger("astra.server")
 
@@ -84,6 +89,9 @@ class Server:
         self._my = 0.0
         self._sv = 0.0
         self._sh = 0.0
+        # active 3D chord: (token, mods, button, saved cursor pos)
+        self._chord: tuple | None = None
+        self._token = ""
         self._stop = threading.Event()
         self.sock: socket.socket | None = None
         self.dsock: socket.socket | None = None
@@ -143,6 +151,7 @@ class Server:
             try:
                 data, addr = self.sock.recvfrom(4096)
             except socket.timeout:
+                self._chord_watchdog()
                 continue
             except OSError:
                 # Windows raises WSAECONNRESET on UDP when a peer went away
@@ -212,6 +221,7 @@ class Server:
         sess = self._session(token)
         sess.addr = addr
         sess.last_seen = time.monotonic()
+        self._token = token
         try:
             seq = int(seq_s)
         except ValueError:
@@ -221,6 +231,7 @@ class Server:
             if sess.is_duplicate(seq):
                 return
         self.dispatch(cmd, arg, addr)
+        self._chord_watchdog()
 
     def _session(self, token: str) -> Session:
         sess = self.sessions.get(token)
@@ -271,12 +282,66 @@ class Server:
             b.media(arg.strip())
         elif cmd == "p":
             b.power(arg.strip())
+        elif cmd == "g":
+            parts = arg.split()
+            if parts and parts[0] == "b":
+                mods = [] if len(parts) < 2 or parts[1] == "-" else [k for k in parts[1].lower().split("+") if k]
+                self.chord_begin(mods, _button(parts[2] if len(parts) > 2 else "m"))
+            elif parts and parts[0] == "e":
+                self.chord_end()
         elif cmd == "ping":
             self._send(f"pong {arg}", addr)
         elif cmd == "bye":
+            self.chord_end()
             for s in self.sessions.values():
                 if s.addr == addr:
                     s.last_seen = 0.0
+
+    # ------------------------------------------------------------ 3D chords
+    def chord_begin(self, mods: list[str], btn: str) -> None:
+        if self._chord is not None:
+            self.chord_end()
+        b = self.backend
+        try:
+            pos = b.cursor_pos()
+        except Exception:
+            pos = None
+        pressed = []
+        for m in mods:
+            try:
+                b.key(m, True)
+                pressed.append(m)
+            except Exception:
+                log.warning("unknown modifier %s", m)
+        b.button(btn, True)
+        self._chord = (self._token, pressed, btn, pos)
+
+    def chord_end(self) -> None:
+        chord, self._chord = self._chord, None
+        if chord is None:
+            return
+        _token, mods, btn, pos = chord
+        b = self.backend
+        b.button(btn, False)
+        for m in reversed(mods):
+            try:
+                b.key(m, False)
+            except Exception:
+                pass
+        if pos is not None:
+            try:
+                b.set_cursor(pos)
+            except Exception:
+                pass
+
+    def _chord_watchdog(self) -> None:
+        """Never leave Shift/middle-button stuck if the phone dropped off mid-gesture."""
+        if self._chord is None:
+            return
+        sess = self.sessions.get(self._chord[0])
+        if sess is None or time.monotonic() - sess.last_seen > CHORD_TIMEOUT:
+            log.info("releasing stale 3D chord")
+            self.chord_end()
 
 
 def _floats(arg: str, n: int) -> list[float]:

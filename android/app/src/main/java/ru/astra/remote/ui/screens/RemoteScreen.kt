@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +84,7 @@ fun RemoteScreen(vm: AppViewModel) {
             AnimatedContent(vm.tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { tab ->
                 when (tab) {
                     Tab.Touchpad -> TouchpadScreen(vm)
+                    Tab.Nav3D -> Nav3DScreen(vm)
                     Tab.Keyboard -> KeyboardScreen(vm)
                     Tab.Media -> MediaScreen(vm)
                     Tab.System -> SystemScreen(vm)
@@ -98,7 +100,8 @@ fun RemoteScreen(vm: AppViewModel) {
 private fun BottomBar(vm: AppViewModel) {
     val items = listOf(
         Triple(Tab.Touchpad, Icons.Rounded.TouchApp, "Тачпад"),
-        Triple(Tab.Keyboard, Icons.Rounded.Keyboard, "Клавиатура"),
+        Triple(Tab.Nav3D, Icons.Rounded.ViewInAr, "3D"),
+        Triple(Tab.Keyboard, Icons.Rounded.Keyboard, "Клавиши"),
         Triple(Tab.Media, Icons.Rounded.MusicNote, "Медиа"),
         Triple(Tab.System, Icons.Rounded.PowerSettingsNew, "Система"),
     )
