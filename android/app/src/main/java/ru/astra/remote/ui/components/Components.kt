@@ -133,7 +133,7 @@ fun PadKey(
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 8.dp)) {
+            modifier = Modifier.padding(horizontal = 3.dp)) {
             if (icon != null) Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(22.dp))
             if (icon != null && label != null) Spacer(Modifier.width(8.dp))
             if (label != null) Text(

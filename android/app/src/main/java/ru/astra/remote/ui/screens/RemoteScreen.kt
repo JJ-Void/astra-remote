@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +53,7 @@ import ru.astra.remote.net.ConnState
 import ru.astra.remote.ui.components.StatusDot
 import ru.astra.remote.ui.theme.Brand
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RemoteScreen(vm: AppViewModel) {
     val state by vm.client.state.collectAsState()
@@ -92,7 +96,8 @@ fun RemoteScreen(vm: AppViewModel) {
             }
         }
 
-        BottomBar(vm)
+        // While typing, the tab bar would sit between the key row and the phone keyboard — hide it.
+        if (!(vm.tab == Tab.Keyboard && WindowInsets.isImeVisible)) BottomBar(vm)
     }
 }
 
