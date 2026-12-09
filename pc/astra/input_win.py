@@ -5,6 +5,7 @@ import ctypes
 import logging
 import subprocess
 import threading
+import time
 from ctypes import wintypes
 
 log = logging.getLogger("astra.win")
@@ -81,9 +82,31 @@ ALIASES = {"control": "ctrl", "escape": "esc", "return": "enter", "del": "delete
 EXTENDED = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B, 0x5D, 0x2C}
 
 
-def _send(*inputs: INPUT) -> None:
-    arr = (INPUT * len(inputs))(*inputs)
-    user32.SendInput(len(inputs), arr, ctypes.sizeof(INPUT))
+_blocked_logged = 0
+
+
+def _send(*inputs: INPUT) -> int:
+    """Inject events one by one (like real hardware) and log if Windows refuses them.
+
+    Batched SendInput calls are what security software (and some drivers) tend to drop, and a
+    refusal is otherwise silent: UIPI (elevated foreground window) or an AV hook returns 0.
+    """
+    global _blocked_logged
+    done = 0
+    for inp in inputs:
+        arr = (INPUT * 1)(inp)
+        if user32.SendInput(1, arr, ctypes.sizeof(INPUT)) == 1:
+            done += 1
+        elif _blocked_logged < 20:
+            _blocked_logged += 1
+            err = ctypes.get_last_error()
+            hint = " (access denied: elevated window or antivirus input protection)" if err == 5 else ""
+            log.warning("SendInput refused type=%s err=%s%s", inp.type, err, hint)
+    return done
+
+
+def _gap(seconds: float = 0.012) -> None:
+    time.sleep(seconds)
 
 
 def _mouse(flags: int, dx: int = 0, dy: int = 0, data: int = 0) -> INPUT:
@@ -147,7 +170,9 @@ class WindowsBackend:
 
     def click(self, btn: str) -> None:
         d, u = _BTN[btn]
-        _send(_mouse(d), _mouse(u))
+        _send(_mouse(d))
+        _gap(0.018)  # zero-length clicks are ignored by some drivers/apps
+        _send(_mouse(u))
 
     def cursor_pos(self):
         pt = wintypes.POINT()
@@ -177,7 +202,12 @@ class WindowsBackend:
             vks.append(vk)
         down = [_key(vk, False) for vk in vks]
         up = [_key(vk, True) for vk in reversed(vks)]
-        _send(*down, *up)
+        for ev in down:
+            _send(ev)
+            _gap(0.006)
+        for ev in up:
+            _send(ev)
+            _gap(0.004)
 
     def type_text(self, text: str) -> None:
         events = []
@@ -189,8 +219,9 @@ class WindowsBackend:
             for i in range(0, len(data), 2):
                 unit = int.from_bytes(data[i:i + 2], "little")
                 events += [_unicode(unit, False), _unicode(unit, True)]
-        for i in range(0, len(events), 64):
-            _send(*events[i:i + 64])
+        for i in range(0, len(events), 2):
+            _send(*events[i:i + 2])
+            _gap(0.003)
 
     # volume -----------------------------------------------------------------
     def _endpoint(self):

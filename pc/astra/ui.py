@@ -220,6 +220,18 @@ class App:
         self.cfg.forget_all()
         self.server.sessions.clear()
 
+    def open_log(self):
+        from .config import config_dir
+        path = os.path.join(config_dir(), "astra.log")
+        try:
+            if sys.platform == "win32":
+                os.startfile(path if os.path.exists(path) else config_dir())
+            else:
+                import subprocess
+                subprocess.Popen(["xdg-open" if sys.platform.startswith("linux") else "open", config_dir()])
+        except OSError:
+            pass
+
     def quit(self):
         try:
             if self.tray is not None:
@@ -237,7 +249,8 @@ class App:
             while True:
                 action = self.q.get_nowait()
                 {"show": self.show, "quit": self.quit, "pin": self.regenerate_pin,
-                 "autostart": self.toggle_autostart, "forget": self.forget_devices}.get(action, lambda: None)()
+                 "autostart": self.toggle_autostart, "forget": self.forget_devices,
+                 "log": self.open_log}.get(action, lambda: None)()
                 if action == "quit":
                     return
         except queue.Empty:
@@ -271,6 +284,7 @@ class App:
                              visible=autostart.supported()),
             pystray.MenuItem("Новый PIN", lambda: R("pin")),
             pystray.MenuItem("Забыть все телефоны", lambda: R("forget")),
+            pystray.MenuItem("Открыть журнал", lambda: R("log")),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Выход", lambda: R("quit")),
         )
