@@ -16,7 +16,7 @@ DEFAULT_GAMES = [
     "rdr2.exe", "starfield.exe", "bg3.exe", "helldivers2.exe",
     "cs2.exe", "csgo.exe", "valorant-win64-shipping.exe", "fortniteclient-win64-shipping.exe",
     "apex_legends.exe", "overwatch.exe", "rocketleague.exe", "dota2.exe",
-    "minecraft.exe", "javaw.exe", "fall guys_client_game.exe", "forza_horizon5.exe",
+    "minecraft.exe", "fall guys_client_game.exe", "forzahorizon5.exe",
     "sekiro.exe", "dark souls iii.exe", "hades.exe", "hades2.exe",
 ]
 
@@ -27,6 +27,9 @@ def _foreground_process() -> str | None:
     import ctypes
     from ctypes import wintypes
     user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
     hwnd = user32.GetForegroundWindow()
     if not hwnd:
         return None
