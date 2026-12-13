@@ -1,7 +1,8 @@
 package ru.astra.remote.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -35,21 +36,21 @@ fun GamepadScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ИГРОВОЙ РЕЖИМ", color = Brand.Accent, style = MaterialTheme.typography.labelLarge)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GameKey("LB", Modifier.weight(1f)) { button(4, true) }
-            GameKey("RB", Modifier.weight(1f)) { button(5, true) }
+            GameKey("LB", Modifier.weight(1f)) { button(4, it) }
+            GameKey("RB", Modifier.weight(1f)) { button(5, it) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("ЛЕВЫЙ СТИК", color = Brand.Grey)
                 Text("X", color = Brand.GreyDim); Slider(lx, { lx=it; send() }, valueRange=-1f..1f)
                 Text("Y", color = Brand.GreyDim); Slider(ly, { ly=it; send() }, valueRange=-1f..1f)
-                GameKey("L3", Modifier.fillMaxWidth()) { button(8, true) }
+                GameKey("L3", Modifier.fillMaxWidth()) { button(8, it) }
             }
             Column(Modifier.weight(1f)) {
                 Text("ПРАВЫЙ СТИК", color = Brand.Grey)
                 Text("X", color = Brand.GreyDim); Slider(rx, { rx=it; send() }, valueRange=-1f..1f)
                 Text("Y", color = Brand.GreyDim); Slider(ry, { ry=it; send() }, valueRange=-1f..1f)
-                GameKey("R3", Modifier.fillMaxWidth()) { button(9, true) }
+                GameKey("R3", Modifier.fillMaxWidth()) { button(9, it) }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -61,20 +62,20 @@ fun GamepadScreen(vm: AppViewModel) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GameKey("←", Modifier.weight(1f)) { button(12, true) }
-            GameKey("↑", Modifier.weight(1f)) { button(10, true) }
-            GameKey("↓", Modifier.weight(1f)) { button(11, true) }
-            GameKey("→", Modifier.weight(1f)) { button(13, true) }
+            GameKey("←", Modifier.weight(1f)) { button(12, it) }
+            GameKey("↑", Modifier.weight(1f)) { button(10, it) }
+            GameKey("↓", Modifier.weight(1f)) { button(11, it) }
+            GameKey("→", Modifier.weight(1f)) { button(13, it) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GameKey("BACK", Modifier.weight(1f)) { button(6, true) }
-            GameKey("START", Modifier.weight(1f)) { button(7, true) }
-            GameKey("X", Modifier.weight(1f)) { button(2, true) }
-            GameKey("Y", Modifier.weight(1f)) { button(3, true) }
+            GameKey("BACK", Modifier.weight(1f)) { button(6, it) }
+            GameKey("START", Modifier.weight(1f)) { button(7, it) }
+            GameKey("X", Modifier.weight(1f)) { button(2, it) }
+            GameKey("Y", Modifier.weight(1f)) { button(3, it) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GameKey("A", Modifier.weight(1f)) { button(0, true) }
-            GameKey("B", Modifier.weight(1f)) { button(1, true) }
+            GameKey("A", Modifier.weight(1f)) { button(0, it) }
+            GameKey("B", Modifier.weight(1f)) { button(1, it) }
         }
         Text("Кнопки пока работают как нажатие по касанию; стики и триггеры — аналоговые.",
             color = Brand.GreyDim, style = MaterialTheme.typography.bodySmall)
@@ -82,9 +83,13 @@ fun GamepadScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun GameKey(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun GameKey(label: String, modifier: Modifier = Modifier, onPress: (Boolean) -> Unit) {
     Box(modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).background(Brand.Dark)
-        .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        .pointerInput(label) { detectTapGestures(onPress = {
+            onPress(true)
+            tryAwaitRelease()
+            onPress(false)
+        }) }, contentAlignment = Alignment.Center) {
         Text(label, color = Brand.Bone, style = MaterialTheme.typography.labelLarge)
     }
 }
