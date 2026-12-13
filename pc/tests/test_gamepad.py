@@ -33,6 +33,11 @@ class DetectTest(unittest.TestCase):
         self.assertFalse(is_game(r"C:\Windows\explorer.exe", set(), set()))
         self.assertFalse(is_game("", set(), set()))
 
+    def test_fullscreen(self):
+        self.assertTrue(is_game(r"E:\Any\thing.exe", set(), set(), True))
+        self.assertFalse(is_game(r"C:\x\chrome.exe", set(), set(), True))
+        self.assertFalse(is_game(r"E:\Any\thing.exe", set(), {"thing.exe"}, True))
+
 
 class PadTest(unittest.TestCase):
     def setUp(self):
