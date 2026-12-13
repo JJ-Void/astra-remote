@@ -141,6 +141,8 @@ jobs:
             --paths pc `
             --hidden-import pystray._win32 `
             --collect-submodules pycaw `
+            --collect-submodules vgamepad `
+            --collect-submodules psutil `
             pc/astra_remote.py
 
       - name: Self-test of the built app
