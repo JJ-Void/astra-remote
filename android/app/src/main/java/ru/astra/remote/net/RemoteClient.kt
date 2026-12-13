@@ -47,6 +47,7 @@ class RemoteClient(private val scope: CoroutineScope) {
     val volume: StateFlow<VolumeState?> = _volume
     /** Emits when the server forgot us (token revoked). */
     val authLost = MutableStateFlow(false)
+    val gameMode = MutableStateFlow(false)
 
     @Volatile private var socket: DatagramSocket? = null
     @Volatile private var token: String = ""
@@ -157,6 +158,8 @@ class RemoteClient(private val scope: CoroutineScope) {
     fun volume(action: String) = send("v $action")
     fun media(action: String) = send("media $action")
     fun power(action: String) = send("p $action")
+    fun gamepad(lx: Int, ly: Int, rx: Int, ry: Int, lt: Int, rt: Int, buttons: Int) =
+        sendFast("gp $lx $ly $rx $ry $lt $rt $buttons")
 
     private fun fmt(v: Float) = String.format(Locale.US, "%.2f", v)
 
@@ -219,6 +222,8 @@ class RemoteClient(private val scope: CoroutineScope) {
                     if (sent != null) _latency.value = ((now - sent) / 1).toInt().coerceAtLeast(1)
                     if (_state.value == ConnState.Reconnecting) _state.value = ConnState.Connected
                 }
+                text == "mode gamepad" -> gameMode.value = true
+                text == "mode remote" -> gameMode.value = false
                 text.startsWith("vol ") -> {
                     val p = text.split(" ")
                     val level = p.getOrNull(1)?.toIntOrNull() ?: -1
