@@ -13,6 +13,7 @@ from astra import autostart
 from astra.config import APP_NAME, Config, config_dir
 from astra.input_generic import create_backend
 from astra.server import CONTROL_PORT, Server
+from astra.game_monitor import GameModeMonitor
 
 
 def _setup_logging(debug: bool) -> None:
@@ -105,6 +106,8 @@ def main() -> int:
             _message_box(f"{APP_NAME} уже запущен (порт {CONTROL_PORT} занят).")
         return 0
     server.start()
+    if sys.platform == "win32":
+        GameModeMonitor(server.notify_game_mode).start()
 
     first_run = cfg.first_run
     installed = getattr(sys, "frozen", False) and os.path.exists(

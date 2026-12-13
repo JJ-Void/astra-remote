@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
@@ -86,6 +87,7 @@ fun RemoteScreen(vm: AppViewModel) {
                     Tab.Keyboard -> KeyboardScreen(vm)
                     Tab.Media -> MediaScreen(vm)
                     Tab.System -> SystemScreen(vm)
+                    Tab.Gamepad -> GamepadScreen(vm)
                 }
             }
         }
@@ -101,6 +103,7 @@ private fun BottomBar(vm: AppViewModel) {
         Triple(Tab.Keyboard, Icons.Rounded.Keyboard, "Клавиатура"),
         Triple(Tab.Media, Icons.Rounded.MusicNote, "Медиа"),
         Triple(Tab.System, Icons.Rounded.PowerSettingsNew, "Система"),
+        Triple(Tab.Gamepad, Icons.Rounded.Gamepad, "Игра"),
     )
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
