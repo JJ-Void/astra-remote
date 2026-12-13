@@ -57,15 +57,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "AstraRemote"; Flags: uninsdeletevalue
 
 [Run]
-; The driver is per-machine: msiexec asks for admin rights by itself.
-Filename: "msiexec.exe"; Parameters: "/i ""{app}\_internal\vgamepad\win\vigem\install\x64\ViGEmBusSetup_x64.msi"""; Description: "Установить драйвер геймпада ViGEmBus (нужны права администратора)"; Flags: shellexec waituntilterminated postinstall skipifsilent; Check: DriverMissing
 Filename: "{app}\AstraRemote.exe"; Description: "Запустить Astra Remote"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/C taskkill /IM AstraRemote.exe /F"; Flags: runhidden; RunOnceId: "KillApp"
-
-[Code]
-function DriverMissing: Boolean;
-begin
-  Result := not RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\ViGEmBus');
-end;

@@ -111,10 +111,6 @@ jobs:
     name: Windows EXE
     needs: assets
     runs-on: windows-latest
-    timeout-minutes: 30
-    env:
-      # Without this, installing vgamepad opens a driver installer window and hangs the job.
-      VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -154,9 +150,6 @@ jobs:
             --paths pc `
             --hidden-import pystray._win32 `
             --collect-submodules pycaw `
-            --collect-data vgamepad `
-            --collect-binaries vgamepad `
-            --hidden-import vgamepad.win.virtual_gamepad `
             pc/astra_remote.py
 
       - name: Self-test of the built app

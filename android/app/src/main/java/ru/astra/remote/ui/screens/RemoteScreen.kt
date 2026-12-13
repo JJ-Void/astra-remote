@@ -29,6 +29,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.VolumeDown
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -91,6 +95,10 @@ fun RemoteScreen(vm: AppViewModel) {
             IconButton(onClick = { vm.showSettings = true }) { Icon(Icons.Rounded.Settings, "Настройки", tint = Brand.Grey) }
         }
 
+        // One place for the everyday things, so there is no need to change tabs.
+        if (vm.tab == Tab.Touchpad) QuickBar(vm)
+        if (vm.tab in MORE) MoreSwitch(vm)
+
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AnimatedContent(vm.tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { tab ->
                 when (tab) {
@@ -109,15 +117,48 @@ fun RemoteScreen(vm: AppViewModel) {
     }
 }
 
+private val MORE = listOf(Tab.Media, Tab.System, Tab.Nav3D)
+
+@Composable
+private fun QuickBar(vm: AppViewModel) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Quick(Icons.Rounded.Keyboard, "Клавиатура", Modifier.weight(1f)) { vm.tab = Tab.Keyboard }
+        Quick(Icons.Rounded.VolumeDown, "Тише", Modifier.weight(1f)) { vm.client.volume("down") }
+        Quick(Icons.Rounded.PlayArrow, "Пауза", Modifier.weight(1f)) { vm.client.media("play") }
+        Quick(Icons.Rounded.VolumeUp, "Громче", Modifier.weight(1f)) { vm.client.volume("up") }
+    }
+}
+
+@Composable
+private fun Quick(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Brand.Dark)
+            .clickable(onClick = onClick).padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = Brand.Bone) }
+}
+
+@Composable
+private fun MoreSwitch(vm: AppViewModel) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Tab.Media to "Медиа", Tab.System to "Система", Tab.Nav3D to "3D").forEach { (tab, label) ->
+            val on = vm.tab == tab
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                    .background(if (on) Brand.Accent else Brand.Dark)
+                    .clickable { vm.tab = tab }.padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(label, color = if (on) Brand.Graphite else Brand.Grey, style = MaterialTheme.typography.labelLarge) }
+        }
+    }
+}
+
 @Composable
 private fun BottomBar(vm: AppViewModel) {
     val items = listOf(
-        Triple(Tab.Touchpad, Icons.Rounded.TouchApp, "Тачпад"),
-        Triple(Tab.Nav3D, Icons.Rounded.ViewInAr, "3D"),
-        Triple(Tab.Keyboard, Icons.Rounded.Keyboard, "Клавиши"),
-        Triple(Tab.Media, Icons.Rounded.MusicNote, "Медиа"),
-        Triple(Tab.System, Icons.Rounded.PowerSettingsNew, "Система"),
+        Triple(Tab.Touchpad, Icons.Rounded.TouchApp, "Пульт"),
         Triple(Tab.Gamepad, Icons.Rounded.SportsEsports, "Игра"),
+        Triple(Tab.Media, Icons.Rounded.MoreHoriz, "Ещё"),
     )
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
@@ -125,7 +166,12 @@ private fun BottomBar(vm: AppViewModel) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items.forEach { (tab, icon, label) ->
-            NavItem(icon, label, vm.tab == tab, Modifier.weight(1f)) {
+            val selected = when (tab) {
+                Tab.Media -> vm.tab in MORE
+                Tab.Touchpad -> vm.tab == Tab.Touchpad || vm.tab == Tab.Keyboard
+                else -> vm.tab == tab
+            }
+            NavItem(icon, label, selected, Modifier.weight(1f)) {
                 if (vm.tab != tab) { vm.tab = tab; vm.haptics.tick() }
             }
         }

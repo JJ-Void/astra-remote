@@ -29,11 +29,10 @@ Wire format (UTF-8 text, one command per datagram):
       g e              end the chord: release button + modifiers, put the cursor back
                        (auto-released if the phone goes silent for CHORD_TIMEOUT s)
       ping <x>         -> "pong <x>"
-      gp lx ly rx ry lt rt buttons [keys]
-                       gamepad screen state, resent while held; keys=1 -> keyboard and mouse
+      kd key / ku key  hold / release a key (game screen)
       bye
 
-  After each "pong" the server also sends "mode gamepad [nopad]" or "mode remote".
+  After each "pong" the server also sends "mode gamepad" (a game is focused) or "mode remote".
 """
 from __future__ import annotations
 
@@ -44,8 +43,6 @@ import threading
 import time
 
 from .config import VERSION, Config
-from .gamepad import VirtualGamepad
-from .keymap import KeyMapper
 
 CONTROL_PORT = 39500
 DISCOVERY_PORT = 39501
@@ -99,14 +96,7 @@ class Server:
         self._chord: tuple | None = None
         self._token = ""
         self.game_mode: bool | None = None  # set by GameModeMonitor; None = no monitor
-        self._game_seen = False
-        self._pad = None
-        self._pad_dirty = False
-        self._pad_retry = 0.0
-        self._pad_at = 0.0  # last non-neutral state, 0 = neutral
-        self.pad_factory = VirtualGamepad
-        self.keys = KeyMapper(backend)
-        self._tick_at = time.monotonic()
+        self._held: dict[tuple[str, str], str] = {}  # (kind, name) -> session token
         self._stop = threading.Event()
         self.sock: socket.socket | None = None
         self.dsock: socket.socket | None = None
@@ -164,13 +154,10 @@ class Server:
         self.backend.thread_init()
         while not self._stop.is_set():
             try:
-                self.tick()
-            except Exception:
-                log.exception("gamepad update failed")
-            try:
                 data, addr = self.sock.recvfrom(4096)
             except socket.timeout:
                 self._chord_watchdog()
+                self.release_held(older_than=4.0)  # the phone pings every 1.5 s
                 continue
             except OSError:
                 # Windows raises WSAECONNRESET on UDP when a peer went away
@@ -259,41 +246,6 @@ class Server:
             self.sessions[token] = sess
         return sess
 
-    # -------------------------------------------------------------- gamepad
-    def _gamepad(self):
-        """The virtual controller, or None while the driver is unavailable."""
-        if self._pad is None and time.monotonic() >= self._pad_retry:
-            try:
-                self._pad = self.pad_factory()
-            except Exception as exc:
-                self._pad_retry = time.monotonic() + 5.0
-                log.warning("virtual gamepad unavailable: %s", exc)
-        return self._pad
-
-    def _release_pad(self) -> None:
-        self._pad_at = 0.0
-        self.keys.release()
-        if self._pad is not None:
-            self._pad.reset()
-
-    def tick(self) -> None:
-        """Runs on the control thread: twice a second, much faster while the mouse moves."""
-        now = time.monotonic()
-        self.keys.tick(min(now - self._tick_at, 0.05))
-        self._tick_at = now
-        if self.sock is not None:
-            self.sock.settimeout(0.01 if self.keys.moving else 0.5)
-        active = bool(self.game_mode)
-        if active != self._game_seen:
-            self._game_seen = active
-            if active:
-                self._gamepad()  # plug it in before the player touches anything
-            else:
-                self._release_pad()
-        # The phone resends held input; silence means it is gone, so nothing stays stuck.
-        if self._pad_at and time.monotonic() - self._pad_at > 0.7:
-            self._release_pad()
-
     # -------------------------------------------------------------- commands
     def dispatch(self, cmd: str, arg: str, addr) -> None:
         b = self.backend
@@ -318,9 +270,11 @@ class Server:
         elif cmd == "c":
             b.click(_button(arg))
         elif cmd == "d":
-            b.button(_button(arg), True)
+            self._hold("button", _button(arg), True)
         elif cmd == "u":
-            b.button(_button(arg), False)
+            self._hold("button", _button(arg), False)
+        elif cmd in ("kd", "ku"):
+            self._hold("key", arg.strip().lower(), cmd == "kd")
         elif cmd == "k":
             keys = [k for k in arg.strip().lower().split("+") if k]
             if keys:
@@ -346,32 +300,33 @@ class Server:
         elif cmd == "ping":
             self._send(f"pong {arg}", addr)
             if self.game_mode is not None:
-                mode = "remote"
-                if self.game_mode:
-                    mode = "gamepad" if self._pad is not None else "gamepad nopad"
-                self._send(f"mode {mode}", addr)
-        elif cmd == "gp":
-            values = [int(v) for v in _floats(arg, 8)]
-            state, use_keys = values[:7], values[7]
-            if use_keys:
-                if self._pad_dirty:
-                    self._pad.reset()
-                    self._pad_dirty = False
-                self.keys.update(*state)
-            else:
-                self.keys.release()
-                pad = self._gamepad()
-                if pad is None:
-                    return
-                pad.update(*state)
-                self._pad_dirty = any(state)
-            self._pad_at = time.monotonic() if any(state) else 0.0
+                self._send("mode gamepad" if self.game_mode else "mode remote", addr)
         elif cmd == "bye":
-            self._release_pad()
             self.chord_end()
+            self.release_held()
             for s in self.sessions.values():
                 if s.addr == addr:
                     s.last_seen = 0.0
+
+    # ----------------------------------------------------------- held input
+    def _hold(self, kind: str, name: str, down: bool) -> None:
+        try:
+            getattr(self.backend, kind)(name, down)
+        except KeyError:
+            log.warning("unknown key %s", name)
+            return
+        if down:
+            self._held[(kind, name)] = getattr(self, "_token", "")
+        else:
+            self._held.pop((kind, name), None)
+
+    def release_held(self, older_than: float | None = None) -> None:
+        """Release held keys and buttons; with older_than, only those of silent phones."""
+        now = time.monotonic()
+        for (kind, name), token in list(self._held.items()):
+            sess = self.sessions.get(token)
+            if older_than is None or sess is None or now - sess.last_seen > older_than:
+                self._hold(kind, name, False)
 
     # ------------------------------------------------------------ 3D chords
     def chord_begin(self, mods: list[str], btn: str) -> None:

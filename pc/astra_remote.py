@@ -57,18 +57,6 @@ def _selftest(report: str) -> int:
             import comtypes  # noqa: F401
             return "pycaw import ok"
         check("core-audio", core_audio)
-
-        def gamepad():
-            # "import vgamepad" needs the driver, so only check the bundled files.
-            import ctypes
-            root = os.path.join(sys._MEIPASS, "vgamepad", "win", "vigem")
-            ctypes.CDLL(os.path.join(root, "client", "x64", "ViGEmClient.dll"))
-            msi = os.path.join(root, "install", "x64", "ViGEmBusSetup_x64.msi")
-            if not os.path.exists(msi):
-                raise FileNotFoundError(msi)
-            return "client dll and driver installer bundled"
-        if getattr(sys, "frozen", False):
-            check("gamepad", gamepad)
     check("pystray", lambda: __import__("pystray").Icon.__module__)
     check("PIL", lambda: __import__("PIL").__version__)
 

@@ -50,9 +50,6 @@ class RemoteClient(private val scope: CoroutineScope) {
 
     /** True while a game is focused on the PC. */
     val gameMode = MutableStateFlow(false)
-    /** True when the PC has no gamepad driver. */
-    val padMissing = MutableStateFlow(false)
-
     @Volatile private var socket: DatagramSocket? = null
     @Volatile private var token: String = ""
     private val seq = AtomicInteger(1)
@@ -138,7 +135,6 @@ class RemoteClient(private val scope: CoroutineScope) {
         _state.value = ConnState.Idle
         _latency.value = -1
         gameMode.value = false
-        padMissing.value = false
     }
 
     // ------------------------------------------------------------- sending
@@ -169,8 +165,7 @@ class RemoteClient(private val scope: CoroutineScope) {
     fun media(action: String) = send("media $action")
     fun power(action: String) = send("p $action")
 
-    fun gamepad(lx: Int, ly: Int, rx: Int, ry: Int, lt: Int, rt: Int, buttons: Int, keys: Boolean) =
-        sendFast("gp $lx $ly $rx $ry $lt $rt $buttons ${if (keys) 1 else 0}")
+    fun hold(key: String, down: Boolean) = send(if (down) "kd $key" else "ku $key")
 
     private fun fmt(v: Float) = String.format(Locale.US, "%.2f", v)
 
@@ -235,8 +230,7 @@ class RemoteClient(private val scope: CoroutineScope) {
                     if (_state.value == ConnState.Reconnecting) _state.value = ConnState.Connected
                 }
                 text.startsWith("mode ") -> {
-                    padMissing.value = text.endsWith(" nopad")
-                    gameMode.value = text.startsWith("mode gamepad")
+                    gameMode.value = text == "mode gamepad"
                 }
                 text.startsWith("vol ") -> {
                     val p = text.split(" ")
