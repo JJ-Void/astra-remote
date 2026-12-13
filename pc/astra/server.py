@@ -233,6 +233,8 @@ class Server:
     def notify_game_mode(self, active: bool) -> None:
         """Notify every paired phone with a live session when foreground game changes."""
         message = "mode gamepad" if active else "mode remote"
+        if not active and self._gamepad is not None:
+            self._gamepad.reset()
         for session in list(self.sessions.values()):
             if session.addr is not None and time.monotonic() - session.last_seen < 8.0:
                 self._send(message, session.addr)
