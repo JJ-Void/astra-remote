@@ -84,6 +84,7 @@ class Server:
         self._my = 0.0
         self._sv = 0.0
         self._sh = 0.0
+        self._gamepad = None
         self._stop = threading.Event()
         self.sock: socket.socket | None = None
         self.dsock: socket.socket | None = None
@@ -229,10 +230,27 @@ class Server:
             self.sessions[token] = sess
         return sess
 
+    def notify_game_mode(self, active: bool) -> None:
+        """Notify every paired phone with a live session when foreground game changes."""
+        message = "mode gamepad" if active else "mode remote"
+        for session in list(self.sessions.values()):
+            if session.addr is not None and time.monotonic() - session.last_seen < 8.0:
+                self._send(message, session.addr)
+
     # -------------------------------------------------------------- commands
     def dispatch(self, cmd: str, arg: str, addr) -> None:
         b = self.backend
-        if cmd == "m":
+        if cmd == "gp":
+            # gp lx ly rx ry lt rt buttons — complete Xbox controller state
+            values = _ints(arg, 7)
+            try:
+                if self._gamepad is None:
+                    from .gamepad import VirtualGamepad
+                    self._gamepad = VirtualGamepad()
+                self._gamepad.update(*values)
+            except Exception:
+                log.exception("virtual gamepad unavailable")
+        elif cmd == "m":
             dx, dy = _floats(arg, 2)
             self._mx += dx
             self._my += dy
@@ -274,6 +292,8 @@ class Server:
         elif cmd == "ping":
             self._send(f"pong {arg}", addr)
         elif cmd == "bye":
+            if self._gamepad is not None:
+                self._gamepad.reset()
             for s in self.sessions.values():
                 if s.addr == addr:
                     s.last_seen = 0.0
