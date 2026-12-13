@@ -230,6 +230,6 @@ jobs:
         run: |
           ls -lh out
           gh release create "alpha-${{ github.run_number }}" out/AstraRemote.apk out/AstraRemote-Setup.exe \\
-            --repo "${{ github.repository }}" --target "${{ github.event.pull_request.head.sha }}" --prerelease \\
-            --title "Astra Remote Alpha 1.0.${{ github.run_number }}" \\
+            --repo "${{ github.repository }}" --target "${{ github.event.pull_request.head.sha }}" --prerelease \
+            --title "Astra Remote Alpha 1.0.${{ github.run_number }}" \
             --notes "Альфа-сборка для раннего тестирования. Не предназначена для повседневного использования. Виртуальный Xbox-геймпад требует отдельно установленный ViGEmBus; установщик пока не устанавливает драйвер автоматически. Автоматическое переключение и ввод геймпада требуют проверки на реальных играх и устройствах."
