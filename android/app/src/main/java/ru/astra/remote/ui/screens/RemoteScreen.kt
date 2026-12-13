@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
@@ -59,6 +60,12 @@ fun RemoteScreen(vm: AppViewModel) {
     val state by vm.client.state.collectAsState()
     val latency by vm.client.latency.collectAsState()
     BackHandler(enabled = vm.tab != Tab.Touchpad) { vm.tab = Tab.Touchpad }
+
+    // The gamepad takes the whole screen, in landscape.
+    if (vm.tab == Tab.Gamepad) {
+        GamepadScreen(vm)
+        return
+    }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         // Top bar
@@ -92,6 +99,7 @@ fun RemoteScreen(vm: AppViewModel) {
                     Tab.Keyboard -> KeyboardScreen(vm)
                     Tab.Media -> MediaScreen(vm)
                     Tab.System -> SystemScreen(vm)
+                    Tab.Gamepad -> Unit
                 }
             }
         }
@@ -109,6 +117,7 @@ private fun BottomBar(vm: AppViewModel) {
         Triple(Tab.Keyboard, Icons.Rounded.Keyboard, "Клавиши"),
         Triple(Tab.Media, Icons.Rounded.MusicNote, "Медиа"),
         Triple(Tab.System, Icons.Rounded.PowerSettingsNew, "Система"),
+        Triple(Tab.Gamepad, Icons.Rounded.SportsEsports, "Игра"),
     )
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)

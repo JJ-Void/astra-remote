@@ -29,7 +29,10 @@ Wire format (UTF-8 text, one command per datagram):
       g e              end the chord: release button + modifiers, put the cursor back
                        (auto-released if the phone goes silent for CHORD_TIMEOUT s)
       ping <x>         -> "pong <x>"
+      gp lx ly rx ry lt rt buttons   full Xbox controller state (resent while held)
       bye
+
+  After each "pong" the server also sends "mode gamepad [nopad]" or "mode remote".
 """
 from __future__ import annotations
 
@@ -40,6 +43,7 @@ import threading
 import time
 
 from .config import VERSION, Config
+from .gamepad import VirtualGamepad
 
 CONTROL_PORT = 39500
 DISCOVERY_PORT = 39501
@@ -92,6 +96,12 @@ class Server:
         # active 3D chord: (token, mods, button, saved cursor pos)
         self._chord: tuple | None = None
         self._token = ""
+        self.game_mode: bool | None = None  # set by GameModeMonitor; None = no monitor
+        self._game_seen = False
+        self._pad = None
+        self._pad_retry = 0.0
+        self._pad_at = 0.0  # last non-neutral state, 0 = neutral
+        self.pad_factory = VirtualGamepad
         self._stop = threading.Event()
         self.sock: socket.socket | None = None
         self.dsock: socket.socket | None = None
@@ -148,6 +158,10 @@ class Server:
         assert self.sock is not None
         self.backend.thread_init()
         while not self._stop.is_set():
+            try:
+                self.tick()
+            except Exception:
+                log.exception("gamepad update failed")
             try:
                 data, addr = self.sock.recvfrom(4096)
             except socket.timeout:
@@ -240,6 +254,35 @@ class Server:
             self.sessions[token] = sess
         return sess
 
+    # -------------------------------------------------------------- gamepad
+    def _gamepad(self):
+        """The virtual controller, or None while the driver is unavailable."""
+        if self._pad is None and time.monotonic() >= self._pad_retry:
+            try:
+                self._pad = self.pad_factory()
+            except Exception as exc:
+                self._pad_retry = time.monotonic() + 5.0
+                log.warning("virtual gamepad unavailable: %s", exc)
+        return self._pad
+
+    def _release_pad(self) -> None:
+        self._pad_at = 0.0
+        if self._pad is not None:
+            self._pad.reset()
+
+    def tick(self) -> None:
+        """Runs on the control thread at least twice a second."""
+        active = bool(self.game_mode)
+        if active != self._game_seen:
+            self._game_seen = active
+            if active:
+                self._gamepad()  # plug it in before the player touches anything
+            else:
+                self._release_pad()
+        # The phone resends held input; silence means it is gone, so nothing stays stuck.
+        if self._pad_at and time.monotonic() - self._pad_at > 0.7:
+            self._release_pad()
+
     # -------------------------------------------------------------- commands
     def dispatch(self, cmd: str, arg: str, addr) -> None:
         b = self.backend
@@ -291,7 +334,19 @@ class Server:
                 self.chord_end()
         elif cmd == "ping":
             self._send(f"pong {arg}", addr)
+            if self.game_mode is not None:
+                mode = "remote"
+                if self.game_mode:
+                    mode = "gamepad" if self._pad is not None else "gamepad nopad"
+                self._send(f"mode {mode}", addr)
+        elif cmd == "gp":
+            values = [int(v) for v in _floats(arg, 7)]
+            pad = self._gamepad()
+            if pad is not None:
+                pad.update(*values)
+                self._pad_at = time.monotonic() if any(values) else 0.0
         elif cmd == "bye":
+            self._release_pad()
             self.chord_end()
             for s in self.sessions.values():
                 if s.addr == addr:

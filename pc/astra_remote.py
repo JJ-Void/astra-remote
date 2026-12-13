@@ -11,6 +11,7 @@ import threading
 
 from astra import autostart
 from astra.config import APP_NAME, Config, config_dir
+from astra.game_monitor import GameModeMonitor
 from astra.input_generic import create_backend
 from astra.server import CONTROL_PORT, Server
 
@@ -56,6 +57,18 @@ def _selftest(report: str) -> int:
             import comtypes  # noqa: F401
             return "pycaw import ok"
         check("core-audio", core_audio)
+
+        def gamepad():
+            # "import vgamepad" needs the driver, so only check the bundled files.
+            import ctypes
+            root = os.path.join(sys._MEIPASS, "vgamepad", "win", "vigem")
+            ctypes.CDLL(os.path.join(root, "client", "x64", "ViGEmClient.dll"))
+            msi = os.path.join(root, "install", "x64", "ViGEmBusSetup_x64.msi")
+            if not os.path.exists(msi):
+                raise FileNotFoundError(msi)
+            return "client dll and driver installer bundled"
+        if getattr(sys, "frozen", False):
+            check("gamepad", gamepad)
     check("pystray", lambda: __import__("pystray").Icon.__module__)
     check("PIL", lambda: __import__("PIL").__version__)
 
@@ -105,6 +118,8 @@ def main() -> int:
             _message_box(f"{APP_NAME} уже запущен (порт {CONTROL_PORT} занят).")
         return 0
     server.start()
+    if sys.platform == "win32":
+        GameModeMonitor(lambda active: setattr(server, "game_mode", active)).start()
 
     first_run = cfg.first_run
     installed = getattr(sys, "frozen", False) and os.path.exists(

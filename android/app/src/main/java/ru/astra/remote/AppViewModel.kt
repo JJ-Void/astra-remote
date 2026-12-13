@@ -20,7 +20,7 @@ import ru.astra.remote.net.FoundPc
 import ru.astra.remote.net.RemoteClient
 import ru.astra.remote.ui.Haptics
 
-enum class Tab { Touchpad, Nav3D, Keyboard, Media, System }
+enum class Tab { Touchpad, Nav3D, Keyboard, Media, System, Gamepad }
 
 data class PinRequest(val pc: SavedPc, val error: String? = null)
 
@@ -47,6 +47,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER} ${Build.MODEL}"
 
     init {
+        // Reacts only to changes, so a tab picked by hand is left alone.
+        viewModelScope.launch {
+            client.gameMode.collect { active ->
+                if (active) tab = Tab.Gamepad
+                else if (tab == Tab.Gamepad) tab = Tab.Touchpad
+            }
+        }
         viewModelScope.launch {
             client.authLost.collect { lost ->
                 val pc = current
