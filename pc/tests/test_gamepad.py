@@ -66,6 +66,19 @@ class PadTest(unittest.TestCase):
         self.srv.pad_factory = broken
         self.srv.dispatch("gp", "0 0 0 0 0 0 1", None)
 
+    def test_keyboard_mode(self):
+        calls = self.srv.backend.calls
+        self.srv.dispatch("gp", "0 32767 32767 0 0 255 1 1", None)
+        for call in (("key", "w", True), ("key", "space", True), ("button", "l", True)):
+            self.assertIn(call, calls)
+        self.srv.keys.tick(0.05)
+        self.assertIn(("move", 70, 0), calls)
+        self.srv._pad_at = time.monotonic() - 1
+        self.srv.tick()
+        for call in (("key", "w", False), ("key", "space", False), ("button", "l", False)):
+            self.assertIn(call, calls)
+        self.assertEqual(self.pad.log, [])
+
 
 if __name__ == "__main__":
     unittest.main()

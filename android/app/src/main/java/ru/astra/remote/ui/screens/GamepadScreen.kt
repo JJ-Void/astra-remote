@@ -1,6 +1,7 @@
 package ru.astra.remote.ui.screens
 
 import android.app.Activity
+import android.content.Context
 import android.content.pm.ActivityInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +56,7 @@ private class Pad(private val client: RemoteClient) {
     var ry = 0
     var lt = 0
     var rt = 0
+    var keys = true // keyboard and mouse instead of an Xbox controller
     private var buttons = 0
     private var repeats = 0
 
@@ -78,7 +80,7 @@ private class Pad(private val client: RemoteClient) {
         send()
     }
 
-    private fun send() = client.gamepad(lx, ly, rx, ry, lt, rt, buttons)
+    private fun send() = client.gamepad(lx, ly, rx, ry, lt, rt, buttons, keys)
 }
 
 @Composable
@@ -87,6 +89,10 @@ fun GamepadScreen(vm: AppViewModel) {
     val missing by vm.client.padMissing.collectAsState()
     val activity = LocalContext.current as? Activity
     val view = LocalView.current
+    val context = LocalContext.current
+    val settings = remember { context.getSharedPreferences("gamepad", Context.MODE_PRIVATE) }
+    var keys by remember { mutableStateOf(settings.getBoolean("keys", true)) }
+    pad.keys = keys
 
     DisposableEffect(Unit) {
         val bars = activity?.let { WindowCompat.getInsetsController(it.window, view) }
@@ -133,9 +139,18 @@ fun GamepadScreen(vm: AppViewModel) {
                 "ВЫЙТИ", color = Brand.Grey, style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.clickable { vm.tab = Tab.Touchpad }.padding(12.dp),
             )
+            Text(
+                if (keys) "МЫШЬ + КЛАВИШИ ⇄" else "XBOX ⇄",
+                color = Brand.Accent, style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.clickable {
+                    pad.release()
+                    keys = !keys
+                    settings.edit().putBoolean("keys", keys).apply()
+                }.padding(8.dp),
+            )
             PadButton("BACK", Modifier.size(72.dp, 40.dp), press(6))
             PadButton("START", Modifier.size(72.dp, 40.dp), press(7))
-            if (missing) {
+            if (missing && !keys) {
                 Text(
                     "На ПК нет драйвера\nViGEmBus", color = Brand.Red,
                     style = MaterialTheme.typography.labelSmall,

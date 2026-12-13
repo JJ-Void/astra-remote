@@ -169,8 +169,8 @@ class RemoteClient(private val scope: CoroutineScope) {
     fun media(action: String) = send("media $action")
     fun power(action: String) = send("p $action")
 
-    fun gamepad(lx: Int, ly: Int, rx: Int, ry: Int, lt: Int, rt: Int, buttons: Int) =
-        sendFast("gp $lx $ly $rx $ry $lt $rt $buttons")
+    fun gamepad(lx: Int, ly: Int, rx: Int, ry: Int, lt: Int, rt: Int, buttons: Int, keys: Boolean) =
+        sendFast("gp $lx $ly $rx $ry $lt $rt $buttons ${if (keys) 1 else 0}")
 
     private fun fmt(v: Float) = String.format(Locale.US, "%.2f", v)
 

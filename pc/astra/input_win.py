@@ -120,7 +120,7 @@ def _key(vk: int, up: bool) -> INPUT:
     if vk in EXTENDED:
         flags |= KEYEVENTF_EXTENDEDKEY
     inp = INPUT(type=INPUT_KEYBOARD)
-    inp.ki = KEYBDINPUT(vk, 0, flags, 0, 0)
+    inp.ki = KEYBDINPUT(vk, user32.MapVirtualKeyW(vk, 0), flags, 0, 0)
     return inp
 
 
