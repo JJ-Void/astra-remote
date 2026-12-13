@@ -102,6 +102,7 @@ jobs:
     name: Windows EXE
     needs: assets
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -112,11 +113,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pc/requirements.txt
 
       - name: Dependencies
+        timeout-minutes: 12
+        shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          pip install -r pc/requirements.txt pyinstaller
+          $ErrorActionPreference = "Stop"
+          python -m pip --version
+          python -m pip install --disable-pip-version-check --no-input --retries 2 --timeout 20 --verbose -r pc/requirements.txt pyinstaller
+          if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed ($LASTEXITCODE)" }
 
       - name: Protocol tests
         run: python -m unittest discover -s pc/tests -v
@@ -205,3 +212,24 @@ jobs:
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
             --title "Astra Remote 1.0.${{ github.run_number }}" \
             --notes "**Телефон:** установите AstraRemote.apk. **ПК:** установите AstraRemote-Setup.exe (Windows 10/11, права администратора не нужны) и разрешите доступ к сети при первом запуске. Сборка ${GITHUB_SHA::7}."
+
+
+  alpha:
+    name: Publish alpha prerelease
+    if: github.event_name == 'pull_request'
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish alpha prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -lh out
+          gh release create "alpha-${{ github.run_number }}" out/AstraRemote.apk out/AstraRemote-Setup.exe \\
+            --repo "${{ github.repository }}" --target "${{ github.event.pull_request.head.sha }}" --prerelease \\
+            --title "Astra Remote Alpha 1.0.${{ github.run_number }}" \\
+            --notes "Альфа-сборка для раннего тестирования. Не предназначена для повседневного использования. Виртуальный Xbox-геймпад требует отдельно установленный ViGEmBus; установщик пока не устанавливает драйвер автоматически. Автоматическое переключение и ввод геймпада требуют проверки на реальных играх и устройствах."
