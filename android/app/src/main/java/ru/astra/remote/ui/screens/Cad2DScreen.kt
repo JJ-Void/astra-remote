@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FilterNone
 import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.HorizontalRule
+import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.Looks
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.OpenWith
@@ -294,6 +295,16 @@ private fun ViewPane(vm: AppViewModel, run: (String) -> Unit) {
     // Apostrophe = transparent command: works even in the middle of another command.
     val extents = "'_ZOOM _E"
     Column(Modifier.fillMaxSize()) {
+        // Buttons on top, in mouse order: left · wheel · right. All can be held (LMB = window select, wheel = pan).
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PadKey(Modifier.weight(2f), label = "ЛКМ", height = 56.dp,
+                onPress = { vm.client.down('l'); vm.haptics.click() }, onRelease = { vm.client.up('l') })
+            PadKey(Modifier.weight(1f), icon = Icons.Rounded.Mouse, height = 56.dp,
+                onPress = { vm.client.down('m'); vm.haptics.click() }, onRelease = { vm.client.up('m') })
+            PadKey(Modifier.weight(2f), label = "ПКМ", height = 56.dp,
+                onPress = { vm.client.down('r'); vm.haptics.click() }, onRelease = { vm.client.up('r') })
+        }
+        Spacer(Modifier.height(8.dp))
         Box(
             Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brand.Dark)
                 .border(1.dp, if (view.active != null) Brand.Accent.copy(alpha = 0.7f) else Brand.Line.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
@@ -312,13 +323,6 @@ private fun ViewPane(vm: AppViewModel, run: (String) -> Unit) {
                 color = if (view.active != null) Brand.AccentLight else Brand.GreyDim,
                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
             )
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PadKey(Modifier.weight(2f), label = "ЛКМ", height = 56.dp,
-                onPress = { vm.client.down('l'); vm.haptics.click() }, onRelease = { vm.client.up('l') })
-            PadKey(Modifier.weight(1f), label = "ПКМ", height = 56.dp,
-                onPress = { vm.client.down('r'); vm.haptics.click() }, onRelease = { vm.client.up('r') })
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

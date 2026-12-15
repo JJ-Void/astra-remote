@@ -417,10 +417,17 @@ internal fun Modifier.navGestures(
                         "none" -> {
                             panAcc += dc.getDistance()
                             zoomAcc += abs(dist - lastDist)
-                            if (zoomAcc > slop * 1.2f && zoomAcc > panAcc) mode = "zoom"
+                            // Finger spacing always wobbles a bit: call it a pinch only when it clearly is one.
+                            if (zoomAcc > slop * 2.5f && zoomAcc > panAcc * 1.5f) mode = "zoom"
                             else if (panAcc > slop) { mode = "pan"; engine.begin("pan") }
                         }
-                        "zoom" -> engine.zoom(dist / lastDist)
+                        "zoom" -> {
+                            engine.zoom(dist / lastDist)
+                            panAcc += dc.getDistance()
+                            zoomAcc += abs(dist - lastDist)
+                            // Misread a two-finger drag as a pinch? Switch to panning on the fly.
+                            if (panAcc > zoomAcc * 1.5f + slop * 2f) { engine.end(); mode = "pan"; engine.begin("pan") }
+                        }
                         "pan" -> engine.drag(dc.x / density, dc.y / density)
                     }
                 }
