@@ -20,7 +20,10 @@ import ru.astra.remote.net.FoundPc
 import ru.astra.remote.net.RemoteClient
 import ru.astra.remote.ui.Haptics
 
-enum class Tab { Touchpad, Nav3D, Keyboard, Media, System }
+enum class Tab { Touchpad, Keyboard, Media, System }
+
+/** Professional modes: opened from "Инструменты", full screen, not part of the main tabs. */
+enum class Tool { Nav3D, Cad2D }
 
 data class PinRequest(val pc: SavedPc, val error: String? = null)
 
@@ -37,6 +40,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null)
     var tab by mutableStateOf(Tab.Touchpad)
     var showSettings by mutableStateOf(false)
+    var tool by mutableStateOf<Tool?>(null)
 
     private var scanJob: Job? = null
     private var autoTried = false

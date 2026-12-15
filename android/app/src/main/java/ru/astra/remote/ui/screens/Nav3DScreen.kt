@@ -63,6 +63,7 @@ import androidx.compose.ui.window.Dialog
 import ru.astra.remote.AppViewModel
 import ru.astra.remote.data.Chord
 import ru.astra.remote.data.NAV_PROFILES
+import ru.astra.remote.data.NavProfile
 import ru.astra.remote.data.navProfile
 import ru.astra.remote.ui.components.Label
 import ru.astra.remote.ui.theme.Brand
@@ -74,7 +75,7 @@ import kotlin.math.ln
 import kotlin.math.sin
 
 /** Visual twin of the model on the phone: rotation, zoom, pan nudge. */
-private class ViewState {
+internal class ViewState {
     var yaw by mutableFloatStateOf(0.6f)
     var pitch by mutableFloatStateOf(-0.45f)
     var zoom by mutableFloatStateOf(1f)
@@ -86,7 +87,11 @@ private class ViewState {
  * Turns phone gestures into held mouse chords on the PC. A chord is pressed on the PC first;
  * movement made before the PC confirms it is buffered and flushed, so nothing is lost.
  */
-private class NavEngine(private val vm: AppViewModel, private val density: Float, private val view: ViewState) {
+internal class NavEngine(
+    private val vm: AppViewModel,
+    private val view: ViewState,
+    private val profileOf: () -> NavProfile = { navProfile(vm.prefs.navProfileId) },
+) {
     private val ready = AtomicBoolean(false)
     private var chordOpen = false
     private var bufX = 0f
@@ -95,7 +100,7 @@ private class NavEngine(private val vm: AppViewModel, private val density: Float
     private var detent = 0f
     private var zoomAcc = 0f
 
-    private val profile get() = navProfile(vm.prefs.navProfileId)
+    private val profile get() = profileOf()
 
     fun begin(kind: String) {
         end()
@@ -168,7 +173,7 @@ private class NavEngine(private val vm: AppViewModel, private val density: Float
 fun Nav3DScreen(vm: AppViewModel) {
     val density = LocalDensity.current.density
     val view = remember { ViewState() }
-    val engine = remember(vm, density) { NavEngine(vm, density, view) }
+    val engine = remember(vm) { NavEngine(vm, view) }
     val profile = navProfile(vm.prefs.navProfileId)
     var picker by remember { mutableStateOf(false) }
     var tilt by remember { mutableStateOf(false) }
@@ -338,7 +343,13 @@ private fun ModelTwin(view: ViewState, modifier: Modifier) {
 /**
  *  1 finger → orbit, 2 fingers → pan or pinch-zoom (decided by whichever happens first), double tap → fit.
  */
-private fun Modifier.navGestures(engine: NavEngine, density: Float, onDoubleTap: () -> Unit): Modifier = pointerInput(engine) {
+/** [oneFinger] — what a single finger does: "orbit" (3D) or "pan" (2D drawings). */
+internal fun Modifier.navGestures(
+    engine: NavEngine,
+    density: Float,
+    oneFinger: String = "orbit",
+    onDoubleTap: () -> Unit,
+): Modifier = pointerInput(engine, oneFinger) {
     val slop = viewConfiguration.touchSlop
     var lastTapUp = 0L
     awaitEachGesture {
@@ -365,7 +376,7 @@ private fun Modifier.navGestures(engine: NavEngine, density: Float, onDoubleTap:
                     val ch = pressed[0]
                     val d = ch.position - ch.previousPosition
                     travel += d.getDistance()
-                    if (mode == "none" && maxPtr == 1 && travel > slop) { mode = "orbit"; engine.begin("orbit") }
+                    if (mode == "none" && maxPtr == 1 && travel > slop) { mode = "orbit"; engine.begin(oneFinger) }
                     if (mode == "orbit") engine.drag(d.x / density, d.y / density)
                 }
                 pairIds = null
