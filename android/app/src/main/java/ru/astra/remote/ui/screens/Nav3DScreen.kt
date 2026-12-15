@@ -369,8 +369,10 @@ internal fun Modifier.navGestures(
     engine: NavEngine,
     density: Float,
     oneFinger: String = "orbit",
-    onDoubleTap: () -> Unit,
-): Modifier = pointerInput(engine, oneFinger) {
+    /** If set, every tap is reported with its finger count (1 = left click, 2 = right…) instead of double-tap detection. */
+    onTap: ((Int) -> Unit)? = null,
+    onDoubleTap: () -> Unit = {},
+): Modifier = pointerInput(engine, oneFinger, onTap != null) {
     val slop = viewConfiguration.touchSlop
     var lastTapUp = 0L
     awaitEachGesture {
@@ -429,7 +431,9 @@ internal fun Modifier.navGestures(
         engine.end()
 
         val now = SystemClock.uptimeMillis()
-        if (mode == "none" && maxPtr == 1 && now - start < 300) {
+        if (onTap != null) {
+            if (mode == "none" && now - start < 300) onTap(maxPtr)
+        } else if (mode == "none" && maxPtr == 1 && now - start < 300) {
             if (now - lastTapUp < 320) { onDoubleTap(); lastTapUp = 0L } else lastTapUp = now
         }
     }

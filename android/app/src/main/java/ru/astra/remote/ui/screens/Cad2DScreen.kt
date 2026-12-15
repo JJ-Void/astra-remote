@@ -284,7 +284,7 @@ private fun NumberPad(input: String, onType: (String) -> Unit, onBackspace: () -
     }
 }
 
-/** One finger aims the cursor (AutoCAD zooms around it), two fingers pan, pinch zooms in whole notches. */
+/** One finger aims the cursor (AutoCAD zooms around it), tap clicks, two fingers pan, pinch zooms in whole notches. */
 @Composable
 private fun ViewPane(vm: AppViewModel, run: (String) -> Unit) {
     val density = LocalDensity.current.density
@@ -297,18 +297,28 @@ private fun ViewPane(vm: AppViewModel, run: (String) -> Unit) {
         Box(
             Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brand.Dark)
                 .border(1.dp, if (view.active != null) Brand.Accent.copy(alpha = 0.7f) else Brand.Line.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
-                .navGestures(engine, density, oneFinger = "cursor", onDoubleTap = { run(extents) }),
+                .navGestures(engine, density, oneFinger = "cursor", onTap = { fingers ->
+                    // Tap = left click (two quick taps = AutoCAD double-click), two-finger tap = right click.
+                    vm.client.click(if (fingers >= 2) 'r' else 'l'); vm.haptics.click()
+                }),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 when (view.active) {
                     "pan" -> "Панорама"
                     "zoom" -> "Масштаб вокруг курсора"
-                    else -> "1 палец — навести курсор на элемент\n2 пальца — двигать чертёж · щипок — масштаб вокруг курсора\nДвойной тап — показать всё"
+                    else -> "1 палец — курсор · тап — клик · тап двумя — правый клик\n2 пальца — двигать чертёж · щипок — масштаб вокруг курсора"
                 },
                 color = if (view.active != null) Brand.AccentLight else Brand.GreyDim,
                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
             )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PadKey(Modifier.weight(2f), label = "ЛКМ", height = 56.dp,
+                onPress = { vm.client.down('l'); vm.haptics.click() }, onRelease = { vm.client.up('l') })
+            PadKey(Modifier.weight(1f), label = "ПКМ", height = 56.dp,
+                onPress = { vm.client.down('r'); vm.haptics.click() }, onRelease = { vm.client.up('r') })
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
