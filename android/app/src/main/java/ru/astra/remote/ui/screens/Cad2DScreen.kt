@@ -284,12 +284,12 @@ private fun NumberPad(input: String, onType: (String) -> Unit, onBackspace: () -
     }
 }
 
-/** Pan with one finger (held wheel), pinch to zoom, double tap = zoom extents. */
+/** One finger aims the cursor (AutoCAD zooms around it), two fingers pan, pinch zooms in whole notches. */
 @Composable
 private fun ViewPane(vm: AppViewModel, run: (String) -> Unit) {
     val density = LocalDensity.current.density
     val view = remember { ViewState() }
-    val engine = remember(vm) { NavEngine(vm, view) { CAD_NAV } }
+    val engine = remember(vm) { NavEngine(vm, view, profileOf = { CAD_NAV }, notchZoom = true) }
     DisposableEffect(Unit) { onDispose { engine.end() } }
     // Apostrophe = transparent command: works even in the middle of another command.
     val extents = "'_ZOOM _E"
@@ -297,14 +297,14 @@ private fun ViewPane(vm: AppViewModel, run: (String) -> Unit) {
         Box(
             Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brand.Dark)
                 .border(1.dp, if (view.active != null) Brand.Accent.copy(alpha = 0.7f) else Brand.Line.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
-                .navGestures(engine, density, oneFinger = "pan", onDoubleTap = { run(extents) }),
+                .navGestures(engine, density, oneFinger = "cursor", onDoubleTap = { run(extents) }),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 when (view.active) {
                     "pan" -> "Панорама"
-                    "zoom" -> "Масштаб"
-                    else -> "Палец — двигать чертёж · щипок — масштаб\nДвойной тап — показать всё"
+                    "zoom" -> "Масштаб вокруг курсора"
+                    else -> "1 палец — навести курсор на элемент\n2 пальца — двигать чертёж · щипок — масштаб вокруг курсора\nДвойной тап — показать всё"
                 },
                 color = if (view.active != null) Brand.AccentLight else Brand.GreyDim,
                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,

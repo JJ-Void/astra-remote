@@ -139,9 +139,16 @@ _BTN = {
 _NO_WINDOW = 0x08000000
 
 
+# Programs where every wheel message is a whole zoom step (smooth/partial deltas make them "fly away").
+NOTCH_APPS = {"acad.exe", "acadlt.exe", "bricscad.exe", "ncad.exe", "zwcad.exe", "gcad.exe", "accoreconsole.exe"}
+
+
 class WindowsBackend:
     def __init__(self):
         self._local = threading.local()
+        self._fg_time = 0.0
+        self._fg_exe = ""
+        self._notch = 0
 
     def thread_init(self) -> None:
         try:
@@ -155,7 +162,38 @@ class WindowsBackend:
     def move(self, dx: int, dy: int) -> None:
         _send(_mouse(MOUSEEVENTF_MOVE, dx, dy))
 
+    def _foreground_exe(self) -> str:
+        now = time.monotonic()
+        if now - self._fg_time < 0.4:
+            return self._fg_exe
+        self._fg_time = now
+        name = ""
+        try:
+            hwnd = user32.GetForegroundWindow()
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid.value)  # QUERY_LIMITED_INFORMATION
+            if h:
+                buf = ctypes.create_unicode_buffer(520)
+                size = wintypes.DWORD(520)
+                if ctypes.windll.kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                    name = buf.value.rsplit("\\", 1)[-1].lower()
+                ctypes.windll.kernel32.CloseHandle(h)
+        except Exception:
+            pass
+        self._fg_exe = name
+        return name
+
     def scroll(self, v: int, h: int) -> None:
+        if v and self._foreground_exe() in NOTCH_APPS:
+            # CAD apps zoom one full step per wheel message whatever its size: send whole notches only.
+            self._notch += v
+            while abs(self._notch) >= 120:
+                step = 120 if self._notch > 0 else -120
+                _send(_mouse(MOUSEEVENTF_WHEEL, data=step))
+                self._notch -= step
+                _gap(0.008)
+            v = 0
         events = []
         if v:
             events.append(_mouse(MOUSEEVENTF_WHEEL, data=v))

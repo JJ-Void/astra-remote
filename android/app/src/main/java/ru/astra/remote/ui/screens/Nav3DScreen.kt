@@ -91,6 +91,8 @@ internal class NavEngine(
     private val vm: AppViewModel,
     private val view: ViewState,
     private val profileOf: () -> NavProfile = { navProfile(vm.prefs.navProfileId) },
+    /** CAD programs treat every wheel event as a full zoom step: send whole notches only. */
+    private val notchZoom: Boolean = false,
 ) {
     private val ready = AtomicBoolean(false)
     private var chordOpen = false
@@ -142,6 +144,7 @@ internal class NavEngine(
     }
 
     fun end() {
+        if (notchZoom) zoomAcc = 0f
         if (!chordOpen) { view.active = if (view.active == "zoom") null else view.active; return }
         chordOpen = false
         vm.client.chordEnd()
@@ -154,11 +157,29 @@ internal class NavEngine(
         if (factor <= 0f) return
         view.active = "zoom"
         val sign = if (vm.prefs.invertZoom) -1f else 1f
+        if (notchZoom) {
+            // ~25% pinch per notch; each notch is one crisp step with a haptic detent.
+            zoomAcc += ln(factor) * 520f * sign
+            while (abs(zoomAcc) >= 120f) {
+                val step = if (zoomAcc > 0) 120f else -120f
+                vm.client.scroll(step, 0f)
+                zoomAcc -= step
+                vm.haptics.tick()
+            }
+            view.zoom = (view.zoom * factor).coerceIn(0.45f, 2.2f)
+            return
+        }
         val wheel = ln(factor) * 520f * sign
         vm.client.scroll(wheel, 0f)
         view.zoom = (view.zoom * factor).coerceIn(0.45f, 2.2f)
         zoomAcc += abs(wheel)
         if (zoomAcc >= 120f) { zoomAcc %= 120f; vm.haptics.tick() }
+    }
+
+    /** Plain cursor movement (no buttons held) — used to aim the zoom centre in CAD. */
+    fun pointer(dxDp: Float, dyDp: Float) {
+        val g = 1.4f * vm.prefs.sensitivity
+        vm.client.move(dxDp * g, dyDp * g)
     }
 
     fun fit() {
@@ -343,7 +364,7 @@ private fun ModelTwin(view: ViewState, modifier: Modifier) {
 /**
  *  1 finger → orbit, 2 fingers → pan or pinch-zoom (decided by whichever happens first), double tap → fit.
  */
-/** [oneFinger] — what a single finger does: "orbit" (3D) or "pan" (2D drawings). */
+/** [oneFinger] — what a single finger does: "orbit" (3D), "pan", or "cursor" (2D drawings: aim, then pinch). */
 internal fun Modifier.navGestures(
     engine: NavEngine,
     density: Float,
@@ -376,8 +397,10 @@ internal fun Modifier.navGestures(
                     val ch = pressed[0]
                     val d = ch.position - ch.previousPosition
                     travel += d.getDistance()
-                    if (mode == "none" && maxPtr == 1 && travel > slop) { mode = "orbit"; engine.begin(oneFinger) }
-                    if (mode == "orbit") engine.drag(d.x / density, d.y / density)
+                    if (mode == "none" && maxPtr == 1 && travel > slop) { mode = "orbit"; if (oneFinger != "cursor") engine.begin(oneFinger) }
+                    if (mode == "orbit") {
+                        if (oneFinger == "cursor") engine.pointer(d.x / density, d.y / density) else engine.drag(d.x / density, d.y / density)
+                    }
                 }
                 pairIds = null
             } else {
